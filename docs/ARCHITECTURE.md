@@ -229,7 +229,14 @@ Where the PRD left room, these choices were made. Each has a test.
 20. **Opener and refusal lists** ship in English. Other languages are
     added through `alt_text_fill_openers` and
     `alt_text_fill_refusal_patterns`, keyed by language code; `*` applies
-    to every language.
+    to every language. A refusal pattern counts only where it opens the
+    text or a sentence (after `.`, `!`, `?` or `।` and a space, or after
+    `。`, `！` or `？`), and a pattern that ends in a letter must
+    end a word. Matching is case-insensitive and treats curly apostrophes
+    as plain ones. A substring match anywhere rejected honest descriptions
+    such as "a wheelchair user unable to climb steps" (issue #6). The cost
+    is that a refusal buried mid-sentence ("..., but I cannot identify
+    anyone") reaches the review list, where a person rejects it.
 21. **The "parked" count** on the status block is a meta search over the
     plugin's own state key, good enough for a status line.
 22. **Static analysis** runs at PHPStan level 8 (raised at review; table

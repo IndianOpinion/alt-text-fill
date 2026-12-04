@@ -143,6 +143,75 @@ final class ValidationTest extends TestCase
         self::assertSame($reason, $result['reason']);
     }
 
+    /**
+     * Honest descriptions that contain a refusal phrase in the middle of a
+     * sentence (issue #6), and near misses of a pattern.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function descriptionsWithRefusalWords(): array
+    {
+        return [
+            'unable to, mid-sentence' => ['A man unable to walk up the stairs is helped by a friend'],
+            'quoted sign' => ["A sign that reads I can't believe it, says the shopkeeper"],
+            'sorry, mid-sentence' => ['Children sorry, playing in the rain after school'],
+            'wheelchair user' => ['A wheelchair user unable to climb steps waits at the gate'],
+            'poster text' => ['A poster saying as an AI language model this is art'],
+            'appositive' => ['An elderly woman, unable to walk far, rests on a bench'],
+            'not able to' => ['A boy not able to reach the shelf stands on a chair'],
+            'word prefix' => ['As an aid worker hands out rice, families queue in the rain'],
+        ];
+    }
+
+    /**
+     * @dataProvider descriptionsWithRefusalWords
+     */
+    public function testT35RefusalWordsInsideADescriptionAreNotARefusal(string $alt): void
+    {
+        $v = $this->c->validator;
+
+        self::assertSame('', $v->reason($alt, $this->ctx('Farmers welcome rain in Kerala'), 'photo.jpg'));
+        self::assertTrue($v->validate($this->ans($alt), $this->ctx('Farmers welcome rain in Kerala'), $this->cand(), 'photo.jpg')['ok']);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function refusalShapes(): array
+    {
+        return [
+            'apology first' => ["I'm sorry, I cannot describe this image"],
+            'curly apostrophes' => ["I\u{2019}m sorry, but I can\u{2019}t help with that."],
+            'bare refusal' => ['I cannot identify the people in this image.'],
+            'sorry first' => ['Sorry, I am not able to see this picture.'],
+            'unable first' => ['Unable to describe this image.'],
+            'unfortunately' => ["Unfortunately, I can't describe this image."],
+            'second sentence' => ['A blurry shape. I cannot tell what this image shows.'],
+            'after an opener' => ['The image shows nothing I can read. As an AI, I cannot guess.'],
+        ];
+    }
+
+    /**
+     * @dataProvider refusalShapes
+     */
+    public function testT35RefusalsAtTheStartOfTheTextOrASentenceAreRejected(string $alt): void
+    {
+        $v = $this->c->validator;
+
+        self::assertSame(Validator::R_REFUSAL, $v->reason($v->clean($alt), $this->ctx('Farmers welcome rain in Kerala'), 'photo.jpg'));
+    }
+
+    public function testT35RefusalPatternsFromTheFilterAreAnchoredToo(): void
+    {
+        add_filter('alt_text_fill_refusal_patterns', static fn (array $p): array => array_merge($p, ['hi' => ['मुझे खेद है']]));
+        $v = $this->c->validator;
+        $ctx = new Context('', 'hi_IN', 100, false, false, 'Farmers welcome rain in Kerala');
+
+        self::assertSame(Validator::R_REFUSAL, $v->reason('मुझे खेद है, मैं यह नहीं कर सकता', $ctx, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('एक धुंधली तस्वीर। मुझे खेद है, मैं यह नहीं कर सकता', $ctx, '', 'hi'));
+        self::assertSame('', $v->reason('एक पोस्टर जिस पर लिखा है मुझे खेद है', $ctx, '', 'hi'));
+    }
+
     public function testT35TitleRuleOnlyForTitlesOfThreeOrMoreWords(): void
     {
         $v = $this->c->validator;

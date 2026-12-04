@@ -63,7 +63,7 @@ class Validator
             'en' => [
                 "i can't", 'i cannot', 'i can not', "i'm sorry", 'i am sorry', 'sorry,', 'as an ai',
                 'unable to', "i'm unable", "i won't", 'i will not', 'cannot help', "can't help",
-                'not able to', 'i apologise', 'i apologize',
+                'not able to', 'i apologise', 'i apologize', 'unfortunately, i',
             ],
         ];
         $filtered = apply_filters('alt_text_fill_refusal_patterns', $defaults);
@@ -169,11 +169,8 @@ class Validator
         if (mb_strlen($text) < $this->settings->int('min_length')) {
             return self::R_SHORT;
         }
-        $lower = mb_strtolower($text);
-        foreach (self::forLanguage(self::refusals(), $language) as $pattern) {
-            if ($pattern !== '' && mb_strpos($lower, $pattern) !== false) {
-                return self::R_REFUSAL;
-            }
+        if (self::isRefusal($text, $language)) {
+            return self::R_REFUSAL;
         }
         if (preg_match('#(https?://|www\.)\S+|\b[\w.+-]+@[\w-]+\.[\w.-]+\b|\b[\w-]+\.(jpe?g|png|gif|webp|avif|heic|heif|tiff?|bmp|svg|ico)\b#iu', $text) === 1) {
             return self::R_LINK;
@@ -189,6 +186,44 @@ class Validator
         }
 
         return '';
+    }
+
+    /**
+     * True when a refusal pattern opens the text or one of its sentences.
+     *
+     * A model refuses at the start of what it says ("I'm sorry, I can't...")
+     * or in a sentence of its own after a few words. The same phrases also
+     * occur inside honest descriptions ("a man unable to climb the steps", a
+     * sign that reads "I can't believe it"), so a pattern found in the middle
+     * of a sentence is not a refusal. A pattern that ends in a letter must
+     * also end a word, so "as an ai" does not match "as an aid".
+     */
+    private static function isRefusal(string $text, string $language = 'en'): bool
+    {
+        $sentences = preg_split('/(?:(?<=[.!?\x{0964}])\s+|(?<=[\x{3002}\x{FF01}\x{FF1F}]))/u', self::foldForMatch($text));
+        if ($sentences === false) {
+            return false;
+        }
+        foreach (self::forLanguage(self::refusals(), $language) as $pattern) {
+            $pattern = self::foldForMatch($pattern);
+            if ($pattern === '') {
+                continue;
+            }
+            $regex = '/^' . preg_quote($pattern, '/') . (preg_match('/[\p{L}\p{M}\p{N}]$/u', $pattern) === 1 ? '(?![\p{L}\p{M}\p{N}])' : '') . '/u';
+            foreach ($sentences as $sentence) {
+                if (preg_match($regex, ltrim($sentence)) === 1) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    /** Lower case, with typographic apostrophes folded to a plain one. */
+    private static function foldForMatch(string $text): string
+    {
+        return str_replace(["\u{2019}", "\u{2018}", "\u{02BC}"], "'", mb_strtolower(trim($text)));
     }
 
     /**
