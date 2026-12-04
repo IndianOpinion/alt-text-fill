@@ -6,6 +6,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- The README's Composer install now works: the package is not on
+  Packagist yet, so it adds this repository as a `vcs` repository before
+  `composer require`, and says the listing is pending (#7).
+
 ## [0.1.0] - 2026-11-19
 
 ### Added

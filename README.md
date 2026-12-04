@@ -28,13 +28,14 @@ WordPress 6.4 or later, PHP 8.1 or later. GD or Imagick is optional: with one, l
 
 Without Composer (the usual way): copy this directory to `wp-content/plugins/alt-text-fill/` and activate **Alt Text Fill** on the Plugins screen. The plugin has its own autoloader and needs nothing else at runtime.
 
-With Composer:
+With Composer: the package is not on Packagist yet (the listing is pending), so add this repository as a `vcs` repository first, then require it:
 
 ```sh
+composer config repositories.alt-text-fill vcs https://github.com/IndianOpinion/alt-text-fill
 composer require indianopinion/alt-text-fill
 ```
 
-The package type is `wordpress-plugin`, so a Composer installers setup puts it in the plugins directory.
+This installs the latest tagged release. The plugin has no Composer dependencies of its own, so no other repository is needed. Once the package is on Packagist, the `composer config` line can be dropped. The package type is `wordpress-plugin`, so a Composer installers setup puts it in the plugins directory; without one it lands in `vendor/indianopinion/alt-text-fill/`.
 
 As a must-use plugin: copy the directory to `wp-content/mu-plugins/alt-text-fill/` and copy [`examples/mu-plugin-loader.php`](examples/mu-plugin-loader.php) to `wp-content/mu-plugins/`. Must-use plugins are never activated, so create the tables once:
 
