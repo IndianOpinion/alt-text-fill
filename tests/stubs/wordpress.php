@@ -223,11 +223,23 @@ function apply_filters(string $hook, mixed $value, mixed ...$args): mixed
     ksort(WP::$hooks[$hook]);
     foreach (WP::$hooks[$hook] as $callbacks) {
         foreach ($callbacks as [$cb, $n]) {
-            $value = $cb(...array_slice(array_merge([$value], $args), 0, max(1, $n)));
+            $value = wp_stub_call($cb, $n, array_merge([$value], $args));
         }
     }
 
     return $value;
+}
+
+/**
+ * Calls one hooked callback the way WP_Hook::apply_filters() does: no
+ * arguments when it was added with $accepted_args 0, otherwise the first
+ * $accepted_args arguments.
+ *
+ * @param array<int, mixed> $args
+ */
+function wp_stub_call(callable $cb, int $n, array $args): mixed
+{
+    return $n === 0 ? $cb() : $cb(...array_slice($args, 0, $n));
 }
 
 function do_action(string $hook, mixed ...$args): void
@@ -236,10 +248,16 @@ function do_action(string $hook, mixed ...$args): void
     if (empty(WP::$hooks[$hook])) {
         return;
     }
+    // Core pads an empty argument list with one empty string (plugin.php,
+    // do_action()), so a callback added with the default $accepted_args of 1
+    // receives '' when the hook is fired with no arguments.
+    if ($args === []) {
+        $args = [''];
+    }
     ksort(WP::$hooks[$hook]);
     foreach (WP::$hooks[$hook] as $callbacks) {
         foreach ($callbacks as [$cb, $n]) {
-            $cb(...array_slice($args, 0, $n));
+            wp_stub_call($cb, $n, $args);
         }
     }
 }
@@ -696,9 +714,21 @@ function wp_get_referer(): string|false
     return false;
 }
 
+/**
+ * Thrown by the wp_safe_redirect() stub so a test can follow a handler to its
+ * redirect without reaching the exit that follows it in production.
+ */
+final class WP_Stub_Redirect extends RuntimeException
+{
+    public function __construct(public readonly string $url)
+    {
+        parent::__construct('redirect: ' . $url);
+    }
+}
+
 function wp_safe_redirect(string $url): bool
 {
-    return true;
+    throw new WP_Stub_Redirect($url);
 }
 
 // Cron.

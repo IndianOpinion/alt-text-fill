@@ -6,6 +6,14 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Saving settings, the review actions and undo no longer end in a fatal
+  TypeError. The `admin_post_*` handlers are now added with no accepted
+  arguments, because core fires those hooks with none and pads the empty
+  list with `''`. A new test fires each form through `do_action()`, and the
+  test stub of `do_action()` now pads an empty list the same way (#9).
+
 ## [0.1.0] - 2026-11-19
 
 ### Added
