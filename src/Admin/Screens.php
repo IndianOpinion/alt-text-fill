@@ -26,9 +26,13 @@ final class Screens
     public static function register(): void
     {
         add_action('admin_menu', [self::class, 'menus']);
-        add_action('admin_post_alt_text_fill_review', [self::class, 'handleReview']);
-        add_action('admin_post_alt_text_fill_settings', [self::class, 'handleSettings']);
-        add_action('admin_post_alt_text_fill_undo', [self::class, 'handleUndo']);
+        // admin-post.php fires these hooks with no arguments, and core pads
+        // that empty list with ''. With the default $accepted_args of 1 the
+        // handlers would get '' for their ?array $post and throw a TypeError,
+        // so they are added with 0 and called with no arguments at all.
+        add_action('admin_post_alt_text_fill_review', [self::class, 'handleReview'], 10, 0);
+        add_action('admin_post_alt_text_fill_settings', [self::class, 'handleSettings'], 10, 0);
+        add_action('admin_post_alt_text_fill_undo', [self::class, 'handleUndo'], 10, 0);
         add_action('admin_notices', [self::class, 'notices']);
         add_action('add_meta_boxes_attachment', [AttachmentBox::class, 'add']);
     }

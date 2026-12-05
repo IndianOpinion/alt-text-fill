@@ -8,6 +8,11 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Saving settings, the review actions and undo no longer end in a fatal
+  TypeError. The `admin_post_*` handlers are now added with no accepted
+  arguments, because core fires those hooks with none and pads the empty
+  list with `''`. A new test fires each form through `do_action()`, and the
+  test stub of `do_action()` now pads an empty list the same way (#9).
 - The refusal check no longer rejects honest alt text that contains a
   refusal phrase mid-sentence, such as "a wheelchair user unable to climb
   steps" or a sign that reads "I can't believe it". A pattern now counts
