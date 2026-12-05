@@ -160,6 +160,14 @@ final class ValidationTest extends TestCase
             'appositive' => ['An elderly woman, unable to walk far, rests on a bench'],
             'not able to' => ['A boy not able to reach the shelf stands on a chair'],
             'word prefix' => ['As an aid worker hands out rice, families queue in the rain'],
+            'song title on a banner' => ["A banner reads I can't help falling in love at a wedding"],
+            'protest sign' => ['A protest sign says I will not be silenced'],
+            'slogan T-shirt' => ['A T-shirt printed with I cannot even, worn by a student'],
+            'shop placard' => ['A placard reading Sorry we are closed hangs on a shop door'],
+            'sign with see' => ["Fans hold a sign: I can't see the game from here"],
+            'Devanagari description' => ['एक किसान बारिश में खेत में खड़ा है'],
+            'Japanese description' => ['雨の中で田んぼに立つ農家'],
+            'Chinese description' => ['一位农民站在雨中的稻田里'],
         ];
     }
 
@@ -188,6 +196,19 @@ final class ValidationTest extends TestCase
             'unfortunately' => ["Unfortunately, I can't describe this image."],
             'second sentence' => ['A blurry shape. I cannot tell what this image shows.'],
             'after an opener' => ['The image shows nothing I can read. As an AI, I cannot guess.'],
+            // First-person forms (review of 5 December 2026): main caught
+            // these by substring, and the first anchored version let them pass.
+            'i am unable' => ['I am unable to describe this image.'],
+            "i'm not able" => ["I'm not able to describe this image."],
+            'i am not able' => ['I am not able to identify the people in this photo.'],
+            'apologies, but' => ['Apologies, but I cannot describe this image.'],
+            'sorry but' => ["Sorry but I can't help with that image."],
+            'sorry dash' => ["Sorry - I can't describe this image."],
+            'my apologies' => ['My apologies, I cannot view images.'],
+            'refusal after a lead-in' => ['Here is my answer: I cannot describe this image.'],
+            'refusal in a subordinate clause' => ["This image cannot be described because I can't see it."],
+            'unfortunately without a comma' => ['Unfortunately I cannot see any image here.'],
+            'refusal before CJK text' => ['I cannot describe this image. 雨'],
         ];
     }
 
@@ -199,6 +220,19 @@ final class ValidationTest extends TestCase
         $v = $this->c->validator;
 
         self::assertSame(Validator::R_REFUSAL, $v->reason($v->clean($alt), $this->ctx('Farmers welcome rain in Kerala'), 'photo.jpg'));
+    }
+
+    /**
+     * Accepted cost of anchoring: a description whose sentence starts with a
+     * listed phrase is still rejected. Pinned so a change here is a choice.
+     */
+    public function testT35DescriptionsThatOpenASentenceWithAPatternAreStillRejected(): void
+    {
+        $v = $this->c->validator;
+        $ctx = $this->ctx('Farmers welcome rain in Kerala');
+
+        self::assertSame(Validator::R_REFUSAL, $v->reason('A shop window. Sorry, closed sign hangs on the door', $ctx, 'photo.jpg'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('Unable to cross, a crowd waits by the river', $ctx, 'photo.jpg'));
     }
 
     public function testT35RefusalPatternsFromTheFilterAreAnchoredToo(): void

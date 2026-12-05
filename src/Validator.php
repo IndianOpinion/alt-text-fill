@@ -13,6 +13,20 @@ use IndianOpinion\AltTextFill\Model\Context;
  */
 class Validator
 {
+    /**
+     * A first-person refusal anywhere in the text: "I cannot", "I'm unable
+     * to" and the like, then a verb of seeing or describing, then within a
+     * few words the image, a person or a pronoun. Matched on lower-case text
+     * with plain apostrophes. "A sign that reads I can't believe it" and "a
+     * banner reads I can't help falling in love" do not match; "here is my
+     * answer: I cannot describe this image" does.
+     */
+    private const REFUSAL_CLAUSE = "/(?<![\\p{L}\\p{N}])i(?: cannot| can not| can't| won't| will not| am unable to| am not able to|'m unable to|'m not able to)"
+        . ' (?:describe|identify|see|view|help|tell|provide|assist|analy[sz]e|process|determine|make out|access'
+        . '|recogni[sz]e|comment on|discuss|interpret|look at|open|display|read)(?![\\p{L}\\p{N}])'
+        . '[^.!?\\x{0964}\\x{3002}]{0,40}?(?<![\\p{L}\\p{N}])(?:images?|photos?|photographs?|pictures?|this|that|it|them'
+        . '|people|persons?|individuals?|faces?|anyone|someone|who)(?![\\p{L}\\p{N}])/u';
+
     public const FLAG_NAMES_PERSON = 'names person';
     public const FLAG_CONTAINS_TEXT = 'contains text';
     public const FLAG_MISMATCH = 'image may not match post';
@@ -63,7 +77,8 @@ class Validator
             'en' => [
                 "i can't", 'i cannot', 'i can not', "i'm sorry", 'i am sorry', 'sorry,', 'as an ai',
                 'unable to', "i'm unable", "i won't", 'i will not', 'cannot help', "can't help",
-                'not able to', 'i apologise', 'i apologize', 'unfortunately, i',
+                'not able to', 'i apologise', 'i apologize', 'unfortunately, i', 'unfortunately i',
+                'i am unable', 'i am not able', "i'm not able", 'apologies', 'my apologies', 'sorry but', 'sorry -',
             ],
         ];
         $filtered = apply_filters('alt_text_fill_refusal_patterns', $defaults);
@@ -197,10 +212,18 @@ class Validator
      * sign that reads "I can't believe it"), so a pattern found in the middle
      * of a sentence is not a refusal. A pattern that ends in a letter must
      * also end a word, so "as an ai" does not match "as an aid".
+     *
+     * One exception is matched anywhere: a first-person refusal about the
+     * image (REFUSAL_CLAUSE), because a model sometimes puts it after a
+     * lead-in ("Here is my answer: I cannot describe this image").
      */
     private static function isRefusal(string $text, string $language = 'en'): bool
     {
-        $sentences = preg_split('/(?:(?<=[.!?\x{0964}])\s+|(?<=[\x{3002}\x{FF01}\x{FF1F}]))/u', self::foldForMatch($text));
+        $folded = self::foldForMatch($text);
+        if (preg_match(self::REFUSAL_CLAUSE, $folded) === 1) {
+            return true;
+        }
+        $sentences = preg_split('/(?:(?<=[.!?\x{0964}])\s+|(?<=[\x{3002}\x{FF01}\x{FF1F}]))/u', $folded);
         if ($sentences === false) {
             return false;
         }

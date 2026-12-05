@@ -13,7 +13,12 @@ project follows [Semantic Versioning](https://semver.org/).
   steps" or a sign that reads "I can't believe it". A pattern now counts
   only where it opens the text or a sentence, and must end on a word
   boundary ("as an ai" no longer matches "as an aid"). Curly apostrophes
-  match plain ones, and "unfortunately, I" joins the default patterns (#6).
+  match plain ones. The default patterns gain the first-person openings
+  ("unfortunately, I", "unfortunately I", "I am unable", "I am not able",
+  "I'm not able", "apologies", "my apologies", "sorry but", "sorry -"), and
+  a first-person refusal about the image ("I cannot describe this image")
+  counts anywhere in the text, so refusals main caught are still caught
+  (#6).
 
 ## [0.1.0] - 2026-11-19
 
