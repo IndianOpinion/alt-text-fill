@@ -26,6 +26,12 @@ project follows [Semantic Versioning](https://semver.org/).
   (#6). Quote marks and opening brackets before the first word of a
   sentence are skipped, so "(I'm sorry, but that is not possible.)" and a
   refusal in curly quotes or CJK corner brackets are still caught.
+- README: the Composer install now works while the Packagist listing is
+  pending. It adds the GitHub repository as a `vcs` source with
+  `"no-api": true`, so no GitHub token is needed, and gives the steps that
+  put the plugin in the site's plugins directory rather than `vendor/`:
+  allowing and requiring `composer/installers`, and `installer-paths` when
+  `composer.json` is not in the WordPress root (#7).
 
 ### Changed
 
