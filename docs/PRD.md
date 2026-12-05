@@ -520,7 +520,7 @@ llm-json-php can carry images, an adapter built on it registers through
 | `alt_text_fill_context` | built text | change context before sending |
 | `alt_text_fill_prompt` | built-in prompt | replace the prompt |
 | `alt_text_fill_openers` | case 35 list | openers to strip, per language |
-| `alt_text_fill_refusal_patterns` | case 36 list | refusals, per language |
+| `alt_text_fill_refusal_patterns` | case 36 list | refusals, per language; the shipped patterns count only where they open the text or a sentence, a pattern a site adds counts anywhere in the text |
 | `alt_text_fill_validate` | cleaned text and flags | add rules; can only reject or flag |
 | `alt_text_fill_review_capability` | `upload_files` | review screen |
 | `alt_text_fill_admin_capability` | `manage_options` | settings, runs, undo by run or time |

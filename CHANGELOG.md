@@ -8,12 +8,39 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Saving settings, the review actions and undo no longer end in a fatal
+  TypeError. The `admin_post_*` handlers are now added with no accepted
+  arguments, because core fires those hooks with none and pads the empty
+  list with `''`. A new test fires each form through `do_action()`, and the
+  test stub of `do_action()` now pads an empty list the same way (#9).
+- The refusal check no longer rejects honest alt text that contains a
+  refusal phrase mid-sentence, such as "a wheelchair user unable to climb
+  steps" or a sign that reads "I can't believe it". A pattern now counts
+  only where it opens the text or a sentence, and must end on a word
+  boundary ("as an ai" no longer matches "as an aid"). Curly apostrophes
+  match plain ones. The default patterns gain the first-person openings
+  ("unfortunately, I", "unfortunately I", "I am unable", "I am not able",
+  "I'm not able", "apologies", "my apologies", "sorry but", "sorry -"), and
+  a first-person refusal about the image ("I cannot describe this image")
+  counts anywhere in the text, so refusals main caught are still caught
+  (#6). Quote marks and opening brackets before the first word of a
+  sentence are skipped, so "(I'm sorry, but that is not possible.)" and a
+  refusal in curly quotes or CJK corner brackets are still caught.
 - README: the Composer install now works while the Packagist listing is
   pending. It adds the GitHub repository as a `vcs` source with
   `"no-api": true`, so no GitHub token is needed, and gives the steps that
   put the plugin in the site's plugins directory rather than `vendor/`:
   allowing and requiring `composer/installers`, and `installer-paths` when
   `composer.json` is not in the WordPress root (#7).
+
+### Changed
+
+- Only the shipped refusal patterns are anchored to the start of the text
+  or a sentence. A pattern a site adds through
+  `alt_text_fill_refusal_patterns` still matches anywhere in the text, as in
+  0.1.0, so a pattern for a language where the refusal verb comes last
+  (Hindi "... नहीं कर सकता") keeps working. Such patterns now also treat
+  curly apostrophes as plain ones.
 
 ## [0.1.0] - 2026-11-19
 
