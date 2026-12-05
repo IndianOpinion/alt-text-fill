@@ -27,6 +27,29 @@ class Validator
         . '[^.!?\\x{0964}\\x{3002}]{0,40}?(?<![\\p{L}\\p{N}])(?:images?|photos?|photographs?|pictures?|this|that|it|them'
         . '|people|persons?|individuals?|faces?|anyone|someone|who)(?![\\p{L}\\p{N}])/u';
 
+    /**
+     * The refusal openings the plugin ships, before the
+     * `alt_text_fill_refusal_patterns` filter. These count only where they
+     * open the text or a sentence (issue #6); a pattern a site adds through
+     * the filter counts anywhere, as it did in 0.1.0.
+     */
+    private const BUILT_IN_REFUSALS = [
+        'en' => [
+            "i can't", 'i cannot', 'i can not', "i'm sorry", 'i am sorry', 'sorry,', 'as an ai',
+            'unable to', "i'm unable", "i won't", 'i will not', 'cannot help', "can't help",
+            'not able to', 'i apologise', 'i apologize', 'unfortunately, i', 'unfortunately i',
+            'i am unable', 'i am not able', "i'm not able", 'apologies', 'my apologies', 'sorry but', 'sorry -',
+        ],
+    ];
+
+    /**
+     * Quote marks and opening brackets that may stand before the first word
+     * of a sentence: ASCII, curly and low quotes, guillemets, and the CJK
+     * corner brackets and full-width brackets. Matched after folding, so the
+     * curly single quote has already become a plain one.
+     */
+    private const SENTENCE_OPENERS = '/^[\s"\'`(\[{\x{201C}\x{201D}\x{201E}\x{201A}\x{00AB}\x{00BB}\x{2039}\x{203A}\x{300C}\x{300E}\x{FF08}\x{FF3B}\x{FF5B}\x{3010}\x{300A}\x{3008}]+/u';
+
     public const FLAG_NAMES_PERSON = 'names person';
     public const FLAG_CONTAINS_TEXT = 'contains text';
     public const FLAG_MISMATCH = 'image may not match post';
@@ -73,17 +96,27 @@ class Validator
      */
     public static function refusals(): array
     {
-        $defaults = [
-            'en' => [
-                "i can't", 'i cannot', 'i can not', "i'm sorry", 'i am sorry', 'sorry,', 'as an ai',
-                'unable to', "i'm unable", "i won't", 'i will not', 'cannot help', "can't help",
-                'not able to', 'i apologise', 'i apologize', 'unfortunately, i', 'unfortunately i',
-                'i am unable', 'i am not able', "i'm not able", 'apologies', 'my apologies', 'sorry but', 'sorry -',
-            ],
-        ];
+        $defaults = self::BUILT_IN_REFUSALS;
         $filtered = apply_filters('alt_text_fill_refusal_patterns', $defaults);
 
         return self::lists(is_array($filtered) ? $filtered : $defaults);
+    }
+
+    /**
+     * True for a pattern the plugin ships (already folded). Any other entry
+     * on the list came from a site through `alt_text_fill_refusal_patterns`.
+     */
+    private static function isBuiltInRefusal(string $pattern): bool
+    {
+        foreach (self::BUILT_IN_REFUSALS as $items) {
+            foreach ($items as $item) {
+                if (self::foldForMatch($item) === $pattern) {
+                    return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -211,11 +244,17 @@ class Validator
      * occur inside honest descriptions ("a man unable to climb the steps", a
      * sign that reads "I can't believe it"), so a pattern found in the middle
      * of a sentence is not a refusal. A pattern that ends in a letter must
-     * also end a word, so "as an ai" does not match "as an aid".
+     * also end a word, so "as an ai" does not match "as an aid". Quote marks
+     * and opening brackets before the first word are skipped, so
+     * "(I'm sorry, but that is not possible.)" is still a refusal.
      *
-     * One exception is matched anywhere: a first-person refusal about the
+     * Two exceptions are matched anywhere. A first-person refusal about the
      * image (REFUSAL_CLAUSE), because a model sometimes puts it after a
-     * lead-in ("Here is my answer: I cannot describe this image").
+     * lead-in ("Here is my answer: I cannot describe this image"). And a
+     * pattern a site added through `alt_text_fill_refusal_patterns`, which
+     * matches as a plain substring as it did in 0.1.0: in a language where
+     * the refusal verb comes last (Hindi "... नहीं कर सकता") a pattern
+     * anchored to the start of a sentence would never match.
      */
     private static function isRefusal(string $text, string $language = 'en'): bool
     {
@@ -227,14 +266,21 @@ class Validator
         if ($sentences === false) {
             return false;
         }
+        $sentences = array_map(static fn (string $s): string => (string) preg_replace(self::SENTENCE_OPENERS, '', $s), $sentences);
         foreach (self::forLanguage(self::refusals(), $language) as $pattern) {
             $pattern = self::foldForMatch($pattern);
             if ($pattern === '') {
                 continue;
             }
+            if (!self::isBuiltInRefusal($pattern)) {
+                if (mb_strpos($folded, $pattern) !== false) {
+                    return true;
+                }
+                continue;
+            }
             $regex = '/^' . preg_quote($pattern, '/') . (preg_match('/[\p{L}\p{M}\p{N}]$/u', $pattern) === 1 ? '(?![\p{L}\p{M}\p{N}])' : '') . '/u';
             foreach ($sentences as $sentence) {
-                if (preg_match($regex, ltrim($sentence)) === 1) {
+                if (preg_match($regex, $sentence) === 1) {
                     return true;
                 }
             }

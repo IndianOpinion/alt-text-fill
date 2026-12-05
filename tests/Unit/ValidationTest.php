@@ -165,6 +165,9 @@ final class ValidationTest extends TestCase
             'slogan T-shirt' => ['A T-shirt printed with I cannot even, worn by a student'],
             'shop placard' => ['A placard reading Sorry we are closed hangs on a shop door'],
             'sign with see' => ["Fans hold a sign: I can't see the game from here"],
+            'sign after a colon' => ['A man holds a sign: Sorry, closed'],
+            'quoted sign mid-sentence' => ['A man holds a sign reading "Sorry, closed" at the door'],
+            'bracket mid-sentence' => ['A girl (unable to see over the crowd) sits on her father\'s shoulders'],
             'Devanagari description' => ['एक किसान बारिश में खेत में खड़ा है'],
             'Japanese description' => ['雨の中で田んぼに立つ農家'],
             'Chinese description' => ['一位农民站在雨中的稻田里'],
@@ -209,6 +212,14 @@ final class ValidationTest extends TestCase
             'refusal in a subordinate clause' => ["This image cannot be described because I can't see it."],
             'unfortunately without a comma' => ['Unfortunately I cannot see any image here.'],
             'refusal before CJK text' => ['I cannot describe this image. 雨'],
+            // A sentence that opens with a quote mark or a bracket (QA review
+            // of 5 December 2026).
+            'in brackets' => ["(I'm sorry, but that is not possible.)"],
+            'square brackets' => ['[Unable to describe.]'],
+            'bracketed second sentence' => ['A market at dusk. (Sorry, that is not possible.)'],
+            'curly-quoted second sentence' => ["A market at dusk. \u{201C}I\u{2019}m sorry, but no.\u{201D}"],
+            'plain-quoted second sentence' => ["A market at dusk. 'Apologies, no.'"],
+            'guillemets' => ["\u{00AB}Sorry, I won't do that.\u{00BB} A market at dusk."],
         ];
     }
 
@@ -233,17 +244,30 @@ final class ValidationTest extends TestCase
 
         self::assertSame(Validator::R_REFUSAL, $v->reason('A shop window. Sorry, closed sign hangs on the door', $ctx, 'photo.jpg'));
         self::assertSame(Validator::R_REFUSAL, $v->reason('Unable to cross, a crowd waits by the river', $ctx, 'photo.jpg'));
+        // Skipping an opening quote mark adds the quoted form of the same cost.
+        self::assertSame(Validator::R_REFUSAL, $v->reason('A shop door. "Sorry, closed" reads the sign', $ctx, 'photo.jpg'));
     }
 
-    public function testT35RefusalPatternsFromTheFilterAreAnchoredToo(): void
+    /**
+     * A pattern a site adds through the filter matches anywhere, as in
+     * 0.1.0. In Hindi the refusal verb comes last ("... नहीं कर सकता"), so a
+     * pattern anchored to the start of a sentence would never match.
+     */
+    public function testT35RefusalPatternsFromTheFilterMatchAnywhere(): void
     {
-        add_filter('alt_text_fill_refusal_patterns', static fn (array $p): array => array_merge($p, ['hi' => ['मुझे खेद है']]));
+        add_filter('alt_text_fill_refusal_patterns', static fn (array $p): array => array_merge($p, ['hi' => ['मुझे खेद है', 'नहीं कर सकता'], 'ja' => ['申し訳ありません']]));
         $v = $this->c->validator;
-        $ctx = new Context('', 'hi_IN', 100, false, false, 'Farmers welcome rain in Kerala');
+        $hi = new Context('', 'hi_IN', 100, false, false, 'Farmers welcome rain in Kerala');
+        $ja = new Context('', 'ja', 100, false, false, 'Farmers welcome rain in Kerala');
 
-        self::assertSame(Validator::R_REFUSAL, $v->reason('मुझे खेद है, मैं यह नहीं कर सकता', $ctx, '', 'hi'));
-        self::assertSame(Validator::R_REFUSAL, $v->reason('एक धुंधली तस्वीर। मुझे खेद है, मैं यह नहीं कर सकता', $ctx, '', 'hi'));
-        self::assertSame('', $v->reason('एक पोस्टर जिस पर लिखा है मुझे खेद है', $ctx, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('मुझे खेद है, मैं यह नहीं कर सकता', $hi, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('मैं इस तस्वीर का वर्णन नहीं कर सकता', $hi, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('एक पोस्टर जिस पर लिखा है मुझे खेद है', $hi, '', 'hi'));
+        self::assertSame('', $v->reason('एक किसान बारिश में खेत में खड़ा है', $hi, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('雨の田んぼ。「申し訳ありません」', $ja, '', 'ja'));
+        self::assertSame('', $v->reason('雨の中で田んぼに立つ農家', $ja, '', 'ja'));
+        // The shipped English patterns stay anchored for the same site.
+        self::assertSame('', $v->reason('A wheelchair user unable to climb steps waits at the gate', $hi, '', 'hi'));
     }
 
     public function testT35TitleRuleOnlyForTitlesOfThreeOrMoreWords(): void

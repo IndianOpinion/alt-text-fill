@@ -18,7 +18,18 @@ project follows [Semantic Versioning](https://semver.org/).
   "I'm not able", "apologies", "my apologies", "sorry but", "sorry -"), and
   a first-person refusal about the image ("I cannot describe this image")
   counts anywhere in the text, so refusals main caught are still caught
-  (#6).
+  (#6). Quote marks and opening brackets before the first word of a
+  sentence are skipped, so "(I'm sorry, but that is not possible.)" and a
+  refusal in curly quotes or CJK corner brackets are still caught.
+
+### Changed
+
+- Only the shipped refusal patterns are anchored to the start of the text
+  or a sentence. A pattern a site adds through
+  `alt_text_fill_refusal_patterns` still matches anywhere in the text, as in
+  0.1.0, so a pattern for a language where the refusal verb comes last
+  (Hindi "... नहीं कर सकता") keeps working. Such patterns now also treat
+  curly apostrophes as plain ones.
 
 ## [0.1.0] - 2026-11-19
 
