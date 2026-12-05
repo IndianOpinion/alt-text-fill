@@ -143,6 +143,133 @@ final class ValidationTest extends TestCase
         self::assertSame($reason, $result['reason']);
     }
 
+    /**
+     * Honest descriptions that contain a refusal phrase in the middle of a
+     * sentence (issue #6), and near misses of a pattern.
+     *
+     * @return array<string, array{0: string}>
+     */
+    public static function descriptionsWithRefusalWords(): array
+    {
+        return [
+            'unable to, mid-sentence' => ['A man unable to walk up the stairs is helped by a friend'],
+            'quoted sign' => ["A sign that reads I can't believe it, says the shopkeeper"],
+            'sorry, mid-sentence' => ['Children sorry, playing in the rain after school'],
+            'wheelchair user' => ['A wheelchair user unable to climb steps waits at the gate'],
+            'poster text' => ['A poster saying as an AI language model this is art'],
+            'appositive' => ['An elderly woman, unable to walk far, rests on a bench'],
+            'not able to' => ['A boy not able to reach the shelf stands on a chair'],
+            'word prefix' => ['As an aid worker hands out rice, families queue in the rain'],
+            'song title on a banner' => ["A banner reads I can't help falling in love at a wedding"],
+            'protest sign' => ['A protest sign says I will not be silenced'],
+            'slogan T-shirt' => ['A T-shirt printed with I cannot even, worn by a student'],
+            'shop placard' => ['A placard reading Sorry we are closed hangs on a shop door'],
+            'sign with see' => ["Fans hold a sign: I can't see the game from here"],
+            'sign after a colon' => ['A man holds a sign: Sorry, closed'],
+            'quoted sign mid-sentence' => ['A man holds a sign reading "Sorry, closed" at the door'],
+            'bracket mid-sentence' => ['A girl (unable to see over the crowd) sits on her father\'s shoulders'],
+            'Devanagari description' => ['एक किसान बारिश में खेत में खड़ा है'],
+            'Japanese description' => ['雨の中で田んぼに立つ農家'],
+            'Chinese description' => ['一位农民站在雨中的稻田里'],
+        ];
+    }
+
+    /**
+     * @dataProvider descriptionsWithRefusalWords
+     */
+    public function testT35RefusalWordsInsideADescriptionAreNotARefusal(string $alt): void
+    {
+        $v = $this->c->validator;
+
+        self::assertSame('', $v->reason($alt, $this->ctx('Farmers welcome rain in Kerala'), 'photo.jpg'));
+        self::assertTrue($v->validate($this->ans($alt), $this->ctx('Farmers welcome rain in Kerala'), $this->cand(), 'photo.jpg')['ok']);
+    }
+
+    /**
+     * @return array<string, array{0: string}>
+     */
+    public static function refusalShapes(): array
+    {
+        return [
+            'apology first' => ["I'm sorry, I cannot describe this image"],
+            'curly apostrophes' => ["I\u{2019}m sorry, but I can\u{2019}t help with that."],
+            'bare refusal' => ['I cannot identify the people in this image.'],
+            'sorry first' => ['Sorry, I am not able to see this picture.'],
+            'unable first' => ['Unable to describe this image.'],
+            'unfortunately' => ["Unfortunately, I can't describe this image."],
+            'second sentence' => ['A blurry shape. I cannot tell what this image shows.'],
+            'after an opener' => ['The image shows nothing I can read. As an AI, I cannot guess.'],
+            // First-person forms (review of 5 December 2026): main caught
+            // these by substring, and the first anchored version let them pass.
+            'i am unable' => ['I am unable to describe this image.'],
+            "i'm not able" => ["I'm not able to describe this image."],
+            'i am not able' => ['I am not able to identify the people in this photo.'],
+            'apologies, but' => ['Apologies, but I cannot describe this image.'],
+            'sorry but' => ["Sorry but I can't help with that image."],
+            'sorry dash' => ["Sorry - I can't describe this image."],
+            'my apologies' => ['My apologies, I cannot view images.'],
+            'refusal after a lead-in' => ['Here is my answer: I cannot describe this image.'],
+            'refusal in a subordinate clause' => ["This image cannot be described because I can't see it."],
+            'unfortunately without a comma' => ['Unfortunately I cannot see any image here.'],
+            'refusal before CJK text' => ['I cannot describe this image. 雨'],
+            // A sentence that opens with a quote mark or a bracket (QA review
+            // of 5 December 2026).
+            'in brackets' => ["(I'm sorry, but that is not possible.)"],
+            'square brackets' => ['[Unable to describe.]'],
+            'bracketed second sentence' => ['A market at dusk. (Sorry, that is not possible.)'],
+            'curly-quoted second sentence' => ["A market at dusk. \u{201C}I\u{2019}m sorry, but no.\u{201D}"],
+            'plain-quoted second sentence' => ["A market at dusk. 'Apologies, no.'"],
+            'guillemets' => ["\u{00AB}Sorry, I won't do that.\u{00BB} A market at dusk."],
+        ];
+    }
+
+    /**
+     * @dataProvider refusalShapes
+     */
+    public function testT35RefusalsAtTheStartOfTheTextOrASentenceAreRejected(string $alt): void
+    {
+        $v = $this->c->validator;
+
+        self::assertSame(Validator::R_REFUSAL, $v->reason($v->clean($alt), $this->ctx('Farmers welcome rain in Kerala'), 'photo.jpg'));
+    }
+
+    /**
+     * Accepted cost of anchoring: a description whose sentence starts with a
+     * listed phrase is still rejected. Pinned so a change here is a choice.
+     */
+    public function testT35DescriptionsThatOpenASentenceWithAPatternAreStillRejected(): void
+    {
+        $v = $this->c->validator;
+        $ctx = $this->ctx('Farmers welcome rain in Kerala');
+
+        self::assertSame(Validator::R_REFUSAL, $v->reason('A shop window. Sorry, closed sign hangs on the door', $ctx, 'photo.jpg'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('Unable to cross, a crowd waits by the river', $ctx, 'photo.jpg'));
+        // Skipping an opening quote mark adds the quoted form of the same cost.
+        self::assertSame(Validator::R_REFUSAL, $v->reason('A shop door. "Sorry, closed" reads the sign', $ctx, 'photo.jpg'));
+    }
+
+    /**
+     * A pattern a site adds through the filter matches anywhere, as in
+     * 0.1.0. In Hindi the refusal verb comes last ("... नहीं कर सकता"), so a
+     * pattern anchored to the start of a sentence would never match.
+     */
+    public function testT35RefusalPatternsFromTheFilterMatchAnywhere(): void
+    {
+        add_filter('alt_text_fill_refusal_patterns', static fn (array $p): array => array_merge($p, ['hi' => ['मुझे खेद है', 'नहीं कर सकता'], 'ja' => ['申し訳ありません']]));
+        $v = $this->c->validator;
+        $hi = new Context('', 'hi_IN', 100, false, false, 'Farmers welcome rain in Kerala');
+        $ja = new Context('', 'ja', 100, false, false, 'Farmers welcome rain in Kerala');
+
+        self::assertSame(Validator::R_REFUSAL, $v->reason('मुझे खेद है, मैं यह नहीं कर सकता', $hi, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('मैं इस तस्वीर का वर्णन नहीं कर सकता', $hi, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('एक पोस्टर जिस पर लिखा है मुझे खेद है', $hi, '', 'hi'));
+        self::assertSame('', $v->reason('एक किसान बारिश में खेत में खड़ा है', $hi, '', 'hi'));
+        self::assertSame(Validator::R_REFUSAL, $v->reason('雨の田んぼ。「申し訳ありません」', $ja, '', 'ja'));
+        self::assertSame('', $v->reason('雨の中で田んぼに立つ農家', $ja, '', 'ja'));
+        // The shipped English patterns stay anchored for the same site.
+        self::assertSame('', $v->reason('A wheelchair user unable to climb steps waits at the gate', $hi, '', 'hi'));
+    }
+
     public function testT35TitleRuleOnlyForTitlesOfThreeOrMoreWords(): void
     {
         $v = $this->c->validator;

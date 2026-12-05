@@ -229,7 +229,30 @@ Where the PRD left room, these choices were made. Each has a test.
 20. **Opener and refusal lists** ship in English. Other languages are
     added through `alt_text_fill_openers` and
     `alt_text_fill_refusal_patterns`, keyed by language code; `*` applies
-    to every language.
+    to every language. A shipped refusal pattern counts only where it opens
+    the text or a sentence (after `.`, `!`, `?` or `।` and a space, or after
+    `。`, `！` or `？`, with any quote marks or opening brackets before
+    the first word skipped), and a pattern that ends in a letter must
+    end a word. A pattern a site adds through the filter matches anywhere
+    in the text, as in 0.1.0: in a language where the refusal verb comes
+    last (Hindi "... नहीं कर सकता") an anchored pattern would never
+    match, and existing site lists keep their behaviour. Matching is case-insensitive and treats curly apostrophes
+    as plain ones. A substring match anywhere rejected honest descriptions
+    such as "a wheelchair user unable to climb steps" (issue #6). The
+    default list carries the first-person openings models use ("I am
+    unable", "I'm not able", "Apologies", "Sorry but"). One built-in English
+    rule also matches anywhere: "I" with a negated can, will or able, a verb
+    of seeing or describing (describe, identify, see, view, help, tell and
+    so on), then within 40 characters the image, a person or a pronoun. That
+    catches a refusal after a lead-in ("Here is my answer: I cannot
+    describe this image") without catching a quoted sign ("I can't believe
+    it", "I can't help falling in love"). Costs that remain: a sentence that
+    opens with a listed phrase is rejected even when it describes the image
+    ("Unable to cross, a crowd waits", or "A shop door. 'Sorry, closed'
+    reads the sign"), a quoted sign that happens to fit the
+    rule ("I can't see it") is rejected, and a refusal in other words ("This
+    picture is not something I can describe") reaches the review list,
+    where a person rejects it.
 21. **The "parked" count** on the status block is a meta search over the
     plugin's own state key, good enough for a status line.
 22. **Static analysis** runs at PHPStan level 8 (raised at review; table
