@@ -34,7 +34,7 @@ jobs:
       ALT_TEXT_FILL_TEST_DB_PASSWORD: root
       ALT_TEXT_FILL_TEST_DB_NAME: atf_test
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: shivammathur/setup-php@v2
         with:
           php-version: ${{ matrix.php }}
