@@ -108,8 +108,16 @@ final class Plugin
         wp_clear_scheduled_hook(self::MAINTENANCE_HOOK);
     }
 
+    /**
+     * admin_init also fires for admin-ajax.php and admin-post.php, including
+     * requests with no login, so the table upgrade runs only for a user who
+     * may administer the plugin. Activation still installs the tables.
+     */
     public static function adminInit(): void
     {
+        if (!current_user_can(Screens::adminCapability())) {
+            return;
+        }
         global $wpdb;
         Schema::maybeUpgrade($wpdb);
     }

@@ -47,4 +47,32 @@ final class BootTest extends TestCase
         self::assertTrue(\WP::$autoload['alt_text_fill_switch']);
         self::assertFalse(\WP::$autoload['alt_text_fill_state']);
     }
+
+    public function testAdminInitUpgradesTablesOnlyForAPluginAdministrator(): void
+    {
+        global $wpdb;
+        $wpdb = new \wpdb();
+        Plugin::boot(dirname(__DIR__, 2) . '/alt-text-fill.php');
+        unset(\WP::$options[Schema::OPTION]);
+
+        // admin-ajax.php with no login: admin_init fires, nothing is installed.
+        \WP::$userId = 0;
+        do_action('admin_init');
+        self::assertSame([], \WP::$dbDelta);
+        self::assertArrayNotHasKey(Schema::OPTION, \WP::$options);
+
+        // A subscriber or author on profile.php: still nothing.
+        \WP::$userId = 5;
+        \WP::$can = static fn (string $cap): bool => $cap === 'read';
+        do_action('admin_init');
+        self::assertSame([], \WP::$dbDelta);
+        self::assertArrayNotHasKey(Schema::OPTION, \WP::$options);
+
+        // An administrator: the upgrade runs and stamps the version.
+        \WP::$userId = 1;
+        \WP::$can = null;
+        do_action('admin_init');
+        self::assertCount(3, \WP::$dbDelta);
+        self::assertSame(Schema::VERSION, \WP::$options[Schema::OPTION]['version']);
+    }
 }
