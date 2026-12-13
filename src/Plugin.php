@@ -49,6 +49,7 @@ final class Plugin
         add_filter('wp_get_attachment_image_attributes', [RenderFill::class, 'attributes'], 20, 2);
         add_filter('render_block', [RenderFill::class, 'block'], 20, 2);
         add_action('admin_init', [self::class, 'adminInit']);
+        add_filter('wpmu_drop_tables', [Schema::class, 'siteTables'], 10, 2);
         add_filter('site_status_tests', [SiteHealth::class, 'register']);
         Screens::register();
         if (defined('WP_CLI') && constant('WP_CLI') && class_exists('WP_CLI')) {

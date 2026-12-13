@@ -131,6 +131,7 @@ class WP_Error
 class wpdb
 {
     public string $prefix = 'wp_';
+    public string $base_prefix = 'wp_';
     public string $posts = 'wp_posts';
     public string $postmeta = 'wp_postmeta';
     /** Empty: the stub has no options table, so the run lock uses the options API. */
@@ -151,6 +152,11 @@ class wpdb
         $this->queries[] = $sql;
         if (preg_match('/SHOW COLUMNS FROM `([^`]+)`/', $sql, $m) === 1) {
             return $this->columns[$m[1]] ?? [];
+        }
+        if (preg_match("/^SHOW TABLES LIKE '(.*)'$/", $sql, $m) === 1) {
+            $like = self::likeToRegex($m[1]);
+
+            return array_values(array_filter(array_keys($this->columns), static fn (string $t): bool => preg_match($like, $t) === 1));
         }
 
         return [];
@@ -176,6 +182,32 @@ class wpdb
     public function prepare(string $sql, mixed ...$args): string
     {
         return vsprintf(str_replace(['%d', '%s', '%f', '%i'], ['%d', "'%s'", '%F', '`%s`'], $sql), $args);
+    }
+
+    public function get_blog_prefix(?int $siteId = null): string
+    {
+        return $siteId === null || $siteId <= 1 ? $this->base_prefix : $this->base_prefix . $siteId . '_';
+    }
+
+    /** SQL LIKE (with backslash escapes) to an anchored regex. */
+    private static function likeToRegex(string $like): string
+    {
+        $re = '';
+        $n = strlen($like);
+        for ($i = 0; $i < $n; $i++) {
+            $ch = $like[$i];
+            if ($ch === '\\' && $i + 1 < $n) {
+                $re .= preg_quote($like[++$i], '/');
+            } elseif ($ch === '%') {
+                $re .= '.*';
+            } elseif ($ch === '_') {
+                $re .= '.';
+            } else {
+                $re .= preg_quote($ch, '/');
+            }
+        }
+
+        return '/^' . $re . '$/';
     }
 
     public function esc_like(string $text): string
