@@ -8,6 +8,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Saving settings with an array where a single value belongs (a hand-made
+  request such as `settings[currency][x]=...`) no longer stores the literal
+  text `Array` with an "Array to string conversion" warning. The field is
+  left out of the save, so the stored value stays, and the screen says which
+  field was not saved. Adapter fields get the same treatment, and nested
+  arrays inside list fields are dropped (#18).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty

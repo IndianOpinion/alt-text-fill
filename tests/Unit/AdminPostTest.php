@@ -124,4 +124,47 @@ final class AdminPostTest extends TestCase
         self::assertNotSame([], $flash);
         self::assertStringNotContainsString('expired', implode(' ', $flash));
     }
+
+    public function testAnArrayForASingleValueFieldKeepsTheStoredValueAndSaysSo(): void
+    {
+        $this->settings(['currency' => 'GBP']);
+        $nonce = wp_create_nonce(Screens::NONCE_SETTINGS);
+        $warnings = [];
+        set_error_handler(static function (int $no, string $msg) use (&$warnings): bool {
+            $warnings[] = $msg;
+
+            return true;
+        });
+        try {
+            $this->submit('alt_text_fill_settings', [
+                '_wpnonce' => $nonce,
+                'settings' => ['adapter' => 'fake', 'currency' => ['h15k' => 'H15ARR'], 'per_run_cap' => '7', 'exclude_mimes' => ['image/gif', ['x']]],
+            ]);
+        } finally {
+            restore_error_handler();
+        }
+
+        $stored = get_option(\IndianOpinion\AltTextFill\Settings::OPTION);
+        self::assertSame([], $warnings);
+        self::assertSame('GBP', $stored['currency']);
+        self::assertSame(7, $stored['per_run_cap']);
+        self::assertSame(['image/gif'], $stored['exclude_mimes']);
+        $flash = $this->flash();
+        self::assertContains('Settings saved.', $flash);
+        self::assertContains('Not saved: currency takes a single value, so the previous value was kept.', $flash);
+    }
+
+    public function testAnArrayForAnAdapterFieldKeepsTheStoredValue(): void
+    {
+        $this->settings(['adapter' => 'openai-compatible', 'adapter_settings' => ['openai-compatible' => ['base_url' => 'https://api.example.com/v1', 'model' => 'm1', 'api_key' => 'k-0001']]]);
+        $this->submit('alt_text_fill_settings', [
+            '_wpnonce' => wp_create_nonce(Screens::NONCE_SETTINGS),
+            'settings' => ['adapter' => 'openai-compatible', 'adapter_settings' => ['openai-compatible' => ['base_url' => 'https://api.example.com/v1', 'model' => ['x' => 'y']]]],
+        ]);
+
+        $stored = get_option(\IndianOpinion\AltTextFill\Settings::OPTION);
+        self::assertSame('m1', $stored['adapter_settings']['openai-compatible']['model']);
+        self::assertSame('k-0001', $stored['adapter_settings']['openai-compatible']['api_key']);
+        self::assertContains('Not saved: adapter_settings[openai-compatible][model] takes a single value, so the previous value was kept.', $this->flash());
+    }
 }
