@@ -8,6 +8,13 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The OpenAI-compatible adapter refuses a base URL whose host is, or
+  resolves to, a private, loopback, link-local, carrier-NAT or reserved
+  address (IPv4 and IPv6), so the API key is no longer sent to an internal
+  service. The check runs when settings are validated and again before every
+  call. A self-hosted model server needs the new **Allow a private or local
+  address** box, which is also required for `http://`. Saving settings now
+  says when the adapter will refuse to run (#20).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty
