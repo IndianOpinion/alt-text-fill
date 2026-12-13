@@ -8,6 +8,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The table upgrade on `admin_init` now runs only for a user with the
+  plugin's admin capability (`manage_options` by default, filterable through
+  `alt_text_fill_admin_capability`). Before, any request that fires
+  `admin_init`, including an anonymous `admin-ajax.php` call or a
+  subscriber's profile page, could run the schema install. Activation still
+  installs the tables (#19).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty
