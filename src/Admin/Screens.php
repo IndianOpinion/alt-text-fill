@@ -241,11 +241,15 @@ final class Screens
                     }
                     break;
                 default:
-                    $input = self::settingsInput($post);
+                    $rejected = [];
+                    $input = self::settingsInput($post, $rejected);
                     $c->settings->save($input);
                     $c->settings->reload();
                     Plugin::syncSchedule();
                     $messages[] = 'Settings saved.';
+                    foreach ($rejected as $field) {
+                        $messages[] = 'Not saved: ' . $field . ' takes a single value, so the previous value was kept.';
+                    }
             }
         } catch (AltTextFillException $e) {
             $messages[] = 'Not done: ' . $e->getMessage();
@@ -304,10 +308,15 @@ final class Screens
     }
 
     /**
+     * Turns the posted form into settings input. A field that should hold
+     * one value but arrives as an array (a hand-made request) is left out,
+     * so the stored value stays, and its name goes into $rejected.
+     *
      * @param array<string, mixed> $post
+     * @param list<string> $rejected
      * @return array<string, mixed>
      */
-    public static function settingsInput(array $post): array
+    public static function settingsInput(array $post, array &$rejected = []): array
     {
         $raw = is_array($post['settings'] ?? null) ? $post['settings'] : [];
         $input = [];
@@ -321,9 +330,13 @@ final class Screens
             } elseif (is_array($default)) {
                 if (array_key_exists($key, $raw)) {
                     $list = is_array($raw[$key]) ? $raw[$key] : preg_split('/[\s,]+/', (string) $raw[$key]);
-                    $input[$key] = array_values(array_filter(array_map(static fn ($v): string => sanitize_text_field((string) $v), (array) $list)));
+                    $input[$key] = array_values(array_filter(array_map(static fn ($v): string => sanitize_text_field((string) $v), array_filter((array) $list, 'is_scalar'))));
                 }
             } elseif (array_key_exists($key, $raw)) {
+                if (!is_scalar($raw[$key]) && $raw[$key] !== null) {
+                    $rejected[] = $key;
+                    continue;
+                }
                 $input[$key] = sanitize_text_field((string) $raw[$key]);
             }
         }
@@ -335,6 +348,13 @@ final class Screens
             $registered = Plugin::container()->adapters->get($adapter);
             foreach ($registered !== null ? $registered->settingsFields() : [] as $field) {
                 $value = $raw['adapter_settings'][$adapter][$field['key']] ?? null;
+                if ($value !== null && !is_scalar($value)) {
+                    $rejected[] = 'adapter_settings[' . $adapter . '][' . $field['key'] . ']';
+                    $value = $existing[$field['key']] ?? null;
+                    if ($value !== null && !is_scalar($value)) {
+                        $value = null;
+                    }
+                }
                 if ($field['type'] === 'checkbox') {
                     $fields[$field['key']] = !empty($value);
                 } elseif ($field['secret'] && ($value === null || $value === '')) {

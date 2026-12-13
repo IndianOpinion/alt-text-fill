@@ -374,4 +374,17 @@ final class ValidationTest extends TestCase
         self::assertFalse($low['ok']);
         self::assertSame(Validator::R_EMPTY, $low['reason']);
     }
+
+    public function testSanitizeDropsNestedArraysFromListsWithoutWarnings(): void
+    {
+        $out = \IndianOpinion\AltTextFill\Settings::sanitize([
+            'currency' => ['x' => 'EUR'],
+            'exclude_ids' => [4, ['5'], '6'],
+            'remote_hosts' => ['cdn.example.org', ['evil']],
+        ]);
+
+        self::assertSame('', $out['currency']);
+        self::assertSame([4, 6], $out['exclude_ids']);
+        self::assertSame(['cdn.example.org'], $out['remote_hosts']);
+    }
 }

@@ -260,12 +260,12 @@ final class Settings
         $out['scan_page'] = max(10, min(5000, $out['scan_page']));
         $out['adapter'] = preg_match('/^[a-z0-9-]{0,40}$/', (string) $out['adapter']) === 1 ? $out['adapter'] : '';
         foreach (['placeholder_ids', 'exclude_ids'] as $key) {
-            $out[$key] = array_values(array_unique(array_filter(array_map('intval', (array) $out[$key]), static fn (int $v): bool => $v > 0)));
+            $out[$key] = array_values(array_unique(array_filter(array_map('intval', array_filter((array) $out[$key], 'is_scalar')), static fn (int $v): bool => $v > 0)));
         }
         foreach (['exclude_mimes', 'remote_hosts'] as $key) {
             $out[$key] = array_values(array_unique(array_filter(array_map(
                 static fn ($v): string => strtolower(trim((string) $v)),
-                (array) $out[$key]
+                array_filter((array) $out[$key], 'is_scalar')
             ), static fn (string $v): bool => $v !== '' && preg_match('/^[a-z0-9.\/+-]+$/', $v) === 1)));
         }
         foreach (['date_from', 'date_to'] as $key) {
