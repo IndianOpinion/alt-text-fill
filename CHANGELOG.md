@@ -8,6 +8,11 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Every control on the settings, history and review screens now has an
+  accessible name, so screen readers announce each field. Settings rows use
+  `<label for>` tied to an `id` on the field (ids start with
+  `alt-text-fill-`), and the review list's per-row and filter controls carry
+  `aria-label` (#17).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty
