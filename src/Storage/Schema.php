@@ -133,7 +133,11 @@ class Schema
             dbDelta($sql);
         }
         $missing = self::verify($wpdb);
-        update_option(self::OPTION, ['version' => self::VERSION, 'missing' => $missing], false);
+        // Stamp the new version only once every column is proven present.
+        // After a partial failure the old version stays, so the next
+        // upgrade check runs the install again.
+        $version = $missing === [] ? self::VERSION : self::storedVersion();
+        update_option(self::OPTION, ['version' => $version, 'missing' => $missing], false);
 
         return $missing;
     }
@@ -157,14 +161,23 @@ class Schema
         return $missing;
     }
 
-    /** Runs install() when the stored version is older than this code. */
+    /**
+     * Runs install() when the stored version is older than this code, or
+     * when the last install recorded missing columns. The second case also
+     * repairs sites where 0.1.0 stamped the version despite a failed column.
+     */
     public static function maybeUpgrade(\wpdb $wpdb): void
     {
-        $stored = get_option(self::OPTION, []);
-        $version = is_array($stored) ? (int) ($stored['version'] ?? 0) : 0;
-        if ($version < self::VERSION) {
+        if (self::storedVersion() < self::VERSION || self::missing() !== []) {
             self::install($wpdb);
         }
+    }
+
+    public static function storedVersion(): int
+    {
+        $stored = get_option(self::OPTION, []);
+
+        return is_array($stored) ? (int) ($stored['version'] ?? 0) : 0;
     }
 
     /**

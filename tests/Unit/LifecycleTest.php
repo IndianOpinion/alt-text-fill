@@ -266,6 +266,49 @@ final class LifecycleTest extends TestCase
         self::assertCount(3, \WP::$dbDelta);
     }
 
+    public function testT77PartialMigrationKeepsTheOldVersionAndRetriesOnTheNextAdminLoad(): void
+    {
+        global $wpdb;
+        $wpdb = new \wpdb();
+        Plugin::boot(dirname(__DIR__, 2) . '/alt-text-fill.php');
+        $entries = 'wp_alt_text_fill_entries';
+        // Pre-upgrade schema with marker_after absent, and DDL that cannot
+        // add it: the stub's dbDelta leaves an existing table alone.
+        $wpdb->columns[$entries] = array_values(array_diff(Schema::expectedColumns()['entries'], ['marker_after']));
+        update_option(Schema::OPTION, ['version' => 0, 'missing' => []]);
+
+        do_action('admin_init');
+
+        self::assertSame(0, get_option(Schema::OPTION)['version']);
+        self::assertSame(['entries' => ['marker_after']], Schema::missing());
+
+        // DDL works again: the next admin load repairs the column, then stamps.
+        unset($wpdb->columns[$entries]);
+        \WP::$dbDelta = [];
+        do_action('admin_init');
+
+        self::assertCount(3, \WP::$dbDelta);
+        self::assertContains('marker_after', $wpdb->columns[$entries]);
+        self::assertSame(['version' => Schema::VERSION, 'missing' => []], get_option(Schema::OPTION));
+
+        // Steady state: nothing runs.
+        \WP::$dbDelta = [];
+        do_action('admin_init');
+        self::assertSame([], \WP::$dbDelta);
+    }
+
+    public function testT77AVersionStampedWithMissingColumnsBy010IsRetried(): void
+    {
+        global $wpdb;
+        $wpdb = new \wpdb();
+        update_option(Schema::OPTION, ['version' => Schema::VERSION, 'missing' => ['entries' => ['marker_after']]]);
+
+        Schema::maybeUpgrade($wpdb);
+
+        self::assertCount(3, \WP::$dbDelta);
+        self::assertSame(['version' => Schema::VERSION, 'missing' => []], get_option(Schema::OPTION));
+    }
+
     public function testSiteHealthReportsMissingEditorAndPause(): void
     {
         add_filter('alt_text_fill_scaler', static fn () => null);

@@ -8,6 +8,12 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- A partial table upgrade is now retried. The installer used to stamp the
+  schema version current even when the column check found a column missing
+  (DDL denied, disk full, or the table helper skipping an ALTER), so no
+  later load tried again. It now keeps the old version until every column is
+  present, and the upgrade check also runs while a missing-column list is
+  recorded, which repairs sites already stamped by 0.1.0 (#23).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty
