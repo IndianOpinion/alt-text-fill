@@ -8,6 +8,13 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Render fill no longer prints the stored alt text of an attachment the
+  viewer may not read. A private or draft attachment, or one whose parent
+  post is unpublished or password-protected, now gets no fill for visitors,
+  while an editor who can read it still sees the fill in preview. The rule
+  follows core's media endpoint, is stricter on password-protected parents,
+  and can be changed with the new `alt_text_fill_render_fill_readable`
+  filter (#22).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty

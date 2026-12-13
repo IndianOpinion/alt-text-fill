@@ -102,6 +102,46 @@ final class RunTest extends TestCase
         self::assertSame($noAlt, RenderFill::block($noAlt, ['blockName' => 'core/gallery', 'attrs' => ['id' => 10]]));
     }
 
+    public function testT58RenderFillServesStoredAltOnlyForAttachmentsTheViewerMayRead(): void
+    {
+        $this->settings(['render_fill' => true]);
+        Plugin::boot(dirname(__DIR__, 2) . '/alt-text-fill.php');
+        $this->post(50, ['status' => 'publish']);
+        $this->post(51, ['status' => 'draft']);
+        $this->post(52, ['status' => 'publish', 'password' => 'secret']);
+        $this->attachment(10, ['alt' => 'Public alt', 'write' => false, 'parent' => 50]);
+        $this->attachment(11, ['alt' => 'Unattached alt', 'write' => false]);
+        $this->attachment(12, ['alt' => 'Private canary', 'write' => false]);
+        \WP::$posts[12]->post_status = 'private';
+        $this->attachment(13, ['alt' => 'Draft parent canary', 'write' => false, 'parent' => 51]);
+        $this->attachment(14, ['alt' => 'Password parent canary', 'write' => false, 'parent' => 52]);
+        $render = static function (int $id): string {
+            $html = '<figure class="wp-block-image"><img src="https://example.org/x.png"/></figure>';
+
+            return (string) apply_filters('render_block', $html, ['blockName' => 'core/image', 'attrs' => ['id' => $id]]);
+        };
+        $attr = static fn (int $id): array => (array) apply_filters('wp_get_attachment_image_attributes', ['alt' => ''], \WP::$posts[$id]);
+
+        // Anonymous visitor, then a subscriber who cannot read private posts.
+        foreach ([0, 7] as $user) {
+            \WP::$userId = $user;
+            \WP::$can = static fn (string $cap): bool => $cap === 'read';
+            self::assertStringContainsString('alt="Public alt"', $render(10));
+            self::assertStringContainsString('alt="Unattached alt"', $render(11));
+            self::assertSame(['alt' => 'Public alt'], $attr(10));
+            foreach ([12, 13, 14] as $hidden) {
+                self::assertStringNotContainsString('canary', $render($hidden), (string) $hidden);
+                self::assertSame(['alt' => ''], $attr($hidden), (string) $hidden);
+            }
+        }
+
+        // An editor previewing, who may read the private attachment.
+        \WP::$userId = 2;
+        \WP::$can = static fn (string $cap, mixed ...$args): bool => $cap === 'read_post' && ($args[0] ?? 0) === 12;
+        self::assertStringContainsString('alt="Private canary"', $render(12));
+        self::assertSame(['alt' => 'Private canary'], $attr(12));
+    }
+
     public function testT59PerRunCapStopsTheRun(): void
     {
         $this->images(5);

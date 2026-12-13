@@ -136,7 +136,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/PRD.md`](
 
 ## Hooks
 
-Filters: `alt_text_fill_adapters`, `alt_text_fill_mime_types`, `alt_text_fill_is_candidate` (can only exclude), `alt_text_fill_weak_alt_patterns`, `alt_text_fill_context_posts`, `alt_text_fill_context`, `alt_text_fill_post_language`, `alt_text_fill_prompt`, `alt_text_fill_openers`, `alt_text_fill_refusal_patterns`, `alt_text_fill_validate` (can only reject or flag), `alt_text_fill_review_capability` (`upload_files`), `alt_text_fill_admin_capability` (`manage_options`), `alt_text_fill_shared_threshold`, `alt_text_fill_cron_interval`, `alt_text_fill_retention_days`, `alt_text_fill_scaler`, `alt_text_fill_http_caller`, `alt_text_fill_max_pixels` (25 million; larger declared canvases are never decoded).
+Filters: `alt_text_fill_adapters`, `alt_text_fill_mime_types`, `alt_text_fill_is_candidate` (can only exclude), `alt_text_fill_weak_alt_patterns`, `alt_text_fill_context_posts`, `alt_text_fill_context`, `alt_text_fill_post_language`, `alt_text_fill_prompt`, `alt_text_fill_openers`, `alt_text_fill_refusal_patterns`, `alt_text_fill_validate` (can only reject or flag), `alt_text_fill_review_capability` (`upload_files`), `alt_text_fill_admin_capability` (`manage_options`), `alt_text_fill_shared_threshold`, `alt_text_fill_cron_interval`, `alt_text_fill_retention_days`, `alt_text_fill_scaler`, `alt_text_fill_http_caller`, `alt_text_fill_max_pixels` (25 million; larger declared canvases are never decoded), `alt_text_fill_render_fill_readable` (whether render fill may print an attachment's stored alt for the current viewer).
 
 Actions: `alt_text_fill_run_started`, `alt_text_fill_run_finished`, `alt_text_fill_suggestion_created`, `alt_text_fill_answer_rejected`, `alt_text_fill_written`, `alt_text_fill_undone`, `alt_text_fill_paused`, `alt_text_fill_log`.
 
@@ -176,7 +176,7 @@ Images, and a slice of the text of the post that uses each one, leave your site 
 
 ## Limitations
 
-- The block editor copies alt text into post content when an image is inserted. Changing the attachment's alt does not change posts already written. The opt-in render fill covers images rendered from the attachment and image blocks whose `img` tag has no `alt` attribute at all; an `alt=""` already in a block is left alone because it may be deliberate.
+- The block editor copies alt text into post content when an image is inserted. Changing the attachment's alt does not change posts already written. The opt-in render fill covers images rendered from the attachment and image blocks whose `img` tag has no `alt` attribute at all; an `alt=""` already in a block is left alone because it may be deliberate. Render fill prints the stored alt only for an attachment the viewer may read: one with no parent or a published parent without a password, or one the viewer can read by capability. A private or draft attachment's alt text is not printed for visitors.
 - Only the attachment's alt field. Captions, titles and descriptions are never written.
 - Animated GIF and WebP are skipped in 0.1.0.
 - One language per call: the context post's language when a translation plugin supplies it through `alt_text_fill_post_language`, else the site setting or locale.
