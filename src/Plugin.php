@@ -51,6 +51,7 @@ final class Plugin
         add_action('admin_init', [self::class, 'adminInit']);
         add_filter('site_status_tests', [SiteHealth::class, 'register']);
         Screens::register();
+        Privacy::register();
         if (defined('WP_CLI') && constant('WP_CLI') && class_exists('WP_CLI')) {
             \WP_CLI::add_command('alt-text-fill', Command::class);
         }

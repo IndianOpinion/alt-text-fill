@@ -103,6 +103,25 @@ final class WpdbRepositoryTest extends TestCase
         self::assertSame(1, $out['runs']);
     }
 
+    public function testRunsByUserAndForgetUser(): void
+    {
+        foreach ([2, 3] as $u) {
+            $this->repo->saveRun(['id' => 'r' . $u, 'started' => 10 * $u, 'finished' => 0, 'mode' => 'real', 'run_trigger' => 'cli', 'counts' => [], 'skipped' => [], 'stop_reason' => '', 'user_id' => $u]);
+            $this->repo->insertEntry(['attachment_id' => 1, 'previous_exists' => 0, 'previous_value' => null, 'new_exists' => 1, 'new_value' => 'alt ' . $u, 'marker_before' => 0, 'marker_after' => 1, 'action' => 'approve', 'user_id' => $u, 'created' => 1, 'run_id' => 'r' . $u, 'suggestion_id' => 0]);
+            $this->repo->insertSuggestion(['attachment_id' => 1, 'run_id' => 'r' . $u, 'kind' => 'text', 'suggested_text' => 's', 'flags' => '[]', 'confidence' => 0.5, 'status' => 'rejected', 'reject_note' => 'n' . $u, 'file_hash' => '', 'adapter' => 'fake', 'model' => 'm', 'created' => 1, 'decided' => 2, 'decided_by' => $u]);
+        }
+        self::assertSame(['r2'], array_map(static fn ($r): string => $r->id, $this->repo->runsByUser(2)));
+        self::assertCount(1, $this->repo->findSuggestions(['decided_by' => 2]));
+
+        self::assertSame(['entries' => 1, 'runs' => 1, 'suggestions' => 1], $this->repo->forgetUser(2));
+
+        self::assertSame([], $this->repo->runsByUser(2));
+        self::assertSame([], $this->repo->findEntries(['user_id' => 2]));
+        self::assertSame([], $this->repo->findSuggestions(['decided_by' => 2]));
+        self::assertCount(1, $this->repo->findEntries(['user_id' => 3]));
+        self::assertSame('alt 2', $this->repo->findEntries(['user_id' => 0])[0]->newValue);
+    }
+
     public function testMediaLibraryQueries(): void
     {
         $this->db->query('DROP TABLE IF EXISTS wptest_posts');

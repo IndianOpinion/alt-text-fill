@@ -174,6 +174,8 @@ Commands that write need `--user=<login>` of someone who can edit the attachment
 
 Images, and a slice of the text of the post that uses each one, leave your site for the provider you configure. The settings screen says so beside the adapter choice. Images used only by drafts, private, pending or password-protected posts are not sent unless you include them. API keys are shown as their last four characters only, never logged, and redacted from error text. Logs never hold image bytes or full context. The prompt forbids guessing identity, age, ethnicity, religion, health, gender or emotion, and a suggestion that names a person is flagged for the reviewer.
 
+The plugin records which user approved, edited or undid an alt text, started a run, or decided a suggestion (with any reject note). Tools, **Export Personal Data** lists those rows for a user. **Erase Personal Data** removes the link: the user ID becomes 0 and reject notes are emptied. The alt text values themselves stay, because they describe images on the site and undo needs them.
+
 ## Limitations
 
 - The block editor copies alt text into post content when an image is inserted. Changing the attachment's alt does not change posts already written. The opt-in render fill covers images rendered from the attachment and image blocks whose `img` tag has no `alt` attribute at all; an `alt=""` already in a block is left alone because it may be deliberate.

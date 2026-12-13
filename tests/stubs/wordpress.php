@@ -33,6 +33,8 @@ final class WP
     /** @var list<array{0: string, 1: array<int, mixed>}> */
     public static array $fired = [];
     public static int $userId = 1;
+    /** @var array<string, int> Email to user ID, for get_user_by(). */
+    public static array $users = [];
     /** @var callable|null fn(string $cap, mixed ...$args): bool */
     public static $can = null;
     /** @var callable|null fn(string $method, string $url, array $args): array|WP_Error */
@@ -63,6 +65,7 @@ final class WP
         self::$hooks = [];
         self::$fired = [];
         self::$userId = 1;
+        self::$users = [];
         self::$can = null;
         self::$http = null;
         self::$requests = [];
@@ -109,6 +112,12 @@ class WP_Post
             $this->$k = $v;
         }
     }
+}
+
+class WP_User
+{
+    public int $ID = 0;
+    public string $user_email = '';
 }
 
 class WP_Error
@@ -512,6 +521,18 @@ function get_the_title(int $id): string
 function get_current_user_id(): int
 {
     return WP::$userId;
+}
+
+function get_user_by(string $field, int|string $value): WP_User|false
+{
+    if ($field !== 'email' || !isset(WP::$users[(string) $value])) {
+        return false;
+    }
+    $user = new WP_User();
+    $user->ID = WP::$users[(string) $value];
+    $user->user_email = (string) $value;
+
+    return $user;
 }
 
 function current_user_can(string $cap, mixed ...$args): bool

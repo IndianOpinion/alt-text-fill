@@ -8,6 +8,10 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- The plugin now registers a personal data exporter and eraser. Export lists
+  the history entries, runs and review decisions linked to the user. Erase
+  sets the user ID on those rows to 0 and empties the user's reject notes;
+  the alt text values stay, as site content that undo needs (#16).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty
