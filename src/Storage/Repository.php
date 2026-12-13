@@ -79,6 +79,22 @@ interface Repository
     public function recentRuns(int $limit = 20): array;
 
     /**
+     * Runs started by one user, newest first (privacy export).
+     *
+     * @return list<RunReport>
+     */
+    public function runsByUser(int $userId, int $limit = 100, int $offset = 0): array;
+
+    /**
+     * Removes the link between rows and a user (privacy erasure): entries
+     * and runs get user 0, suggestions decided by the user get decider 0
+     * and an empty reject note. Alt text values are kept.
+     *
+     * @return array{entries: int, runs: int, suggestions: int} Rows changed.
+     */
+    public function forgetUser(int $userId): array;
+
+    /**
      * Expires pending suggestions created before $pendingBefore, deletes
      * decided suggestions decided before $decidedBefore, runs started before
      * $runsBefore and entries created before $entriesBefore. Zero skips a step.

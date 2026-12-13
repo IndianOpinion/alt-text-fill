@@ -158,6 +158,43 @@ final class MemoryRepository implements Repository
         return array_map(static fn (array $r): RunReport => RunReport::fromRow($r), array_slice($rows, 0, $limit));
     }
 
+    public function runsByUser(int $userId, int $limit = 100, int $offset = 0): array
+    {
+        $rows = array_values(array_filter($this->runs, static fn (array $r): bool => (int) ($r['user_id'] ?? 0) === $userId));
+        usort($rows, static fn (array $a, array $b): int => (int) $b['started'] <=> (int) $a['started']);
+
+        return array_map(static fn (array $r): RunReport => RunReport::fromRow($r), array_slice($rows, $offset, $limit > 0 ? $limit : null));
+    }
+
+    public function forgetUser(int $userId): array
+    {
+        $out = ['entries' => 0, 'runs' => 0, 'suggestions' => 0];
+        if ($userId <= 0) {
+            return $out;
+        }
+        foreach ($this->entries as $id => $row) {
+            if ((int) ($row['user_id'] ?? 0) === $userId) {
+                $this->entries[$id]['user_id'] = 0;
+                $out['entries']++;
+            }
+        }
+        foreach ($this->runs as $id => $row) {
+            if ((int) ($row['user_id'] ?? 0) === $userId) {
+                $this->runs[$id]['user_id'] = 0;
+                $out['runs']++;
+            }
+        }
+        foreach ($this->suggestions as $id => $row) {
+            if ((int) ($row['decided_by'] ?? 0) === $userId) {
+                $this->suggestions[$id]['decided_by'] = 0;
+                $this->suggestions[$id]['reject_note'] = '';
+                $out['suggestions']++;
+            }
+        }
+
+        return $out;
+    }
+
     public function purge(int $pendingBefore, int $decidedBefore, int $runsBefore, int $entriesBefore): array
     {
         $out = ['expired' => 0, 'suggestions' => 0, 'runs' => 0, 'entries' => 0];
@@ -218,8 +255,8 @@ final class MemoryRepository implements Repository
                 return false;
             }
         }
-        foreach (['attachment_id', 'context_post_id'] as $key) {
-            if (isset($f[$key]) && (int) $r[$key] !== (int) $f[$key]) {
+        foreach (['attachment_id', 'context_post_id', 'decided_by'] as $key) {
+            if (isset($f[$key]) && (int) ($r[$key] ?? 0) !== (int) $f[$key]) {
                 return false;
             }
         }

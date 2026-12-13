@@ -169,6 +169,41 @@ final class WpdbRepository implements Repository
         return array_map(static fn (array $r): RunReport => RunReport::fromRow($r), is_array($rows) ? $rows : []);
     }
 
+    public function runsByUser(int $userId, int $limit = 100, int $offset = 0): array
+    {
+        $rows = $this->wpdb->get_results($this->wpdb->prepare(
+            'SELECT * FROM %i WHERE user_id = %d ORDER BY started DESC LIMIT %d OFFSET %d',
+            $this->t('runs'),
+            $userId,
+            max(1, $limit),
+            max(0, $offset)
+        ), ARRAY_A);
+
+        return array_map(static fn (array $r): RunReport => RunReport::fromRow($r), is_array($rows) ? $rows : []);
+    }
+
+    public function forgetUser(int $userId): array
+    {
+        $out = ['entries' => 0, 'runs' => 0, 'suggestions' => 0];
+        if ($userId <= 0) {
+            return $out;
+        }
+        foreach (['entries', 'runs'] as $table) {
+            $n = $this->wpdb->query((string) $this->wpdb->prepare('UPDATE %i SET user_id = 0 WHERE user_id = %d', $this->t($table), $userId));
+            if ($n === false) {
+                throw new StorageException('Could not remove the user from the ' . $table . ' table.');
+            }
+            $out[$table] = (int) $n;
+        }
+        $n = $this->wpdb->query((string) $this->wpdb->prepare("UPDATE %i SET decided_by = 0, reject_note = '' WHERE decided_by = %d", $this->t('suggestions'), $userId));
+        if ($n === false) {
+            throw new StorageException('Could not remove the user from the suggestions table.');
+        }
+        $out['suggestions'] = (int) $n;
+
+        return $out;
+    }
+
     public function purge(int $pendingBefore, int $decidedBefore, int $runsBefore, int $entriesBefore): array
     {
         $s = $this->t('suggestions');
@@ -234,7 +269,7 @@ final class WpdbRepository implements Repository
                 array_push($args, ...$statuses);
             }
         }
-        foreach (['attachment_id' => '%d', 'context_post_id' => '%d', 'run_id' => '%s'] as $key => $fmt) {
+        foreach (['attachment_id' => '%d', 'context_post_id' => '%d', 'decided_by' => '%d', 'run_id' => '%s'] as $key => $fmt) {
             if (isset($f[$key])) {
                 $where[] = "{$key} = {$fmt}";
                 $args[] = $f[$key];
