@@ -93,7 +93,7 @@ final class ReviewScreen
         $currentText = $current === null || trim($current) === '' ? __('none', 'alt-text-fill') : $current;
         $max = $this->c->settings->int('max_length');
         $h = '<tr>';
-        $h .= '<td>' . ($can && $s->isPending() ? '<input type="checkbox" name="ids[]" value="' . esc_attr((string) $s->id) . '" />' : '') . '</td>';
+        $h .= '<td>' . ($can && $s->isPending() ? '<input type="checkbox" name="ids[]" value="' . esc_attr((string) $s->id) . '" aria-label="' . esc_attr(sprintf(__('Select suggestion %d', 'alt-text-fill'), $s->id)) . '" />' : '') . '</td>';
         $h .= '<td>' . wp_get_attachment_image($s->attachmentId, 'thumbnail', false, ['alt' => '']) . '</td>';
         $h .= '<td>' . ($s->hasFlag(Validator::FLAG_WEAK_ALT) ? '<strong>' . esc_html($currentText) . '</strong>' : esc_html($currentText)) . '</td>';
         if ($s->kind === Suggestion::KIND_DECORATIVE) {
@@ -102,7 +102,7 @@ final class ReviewScreen
             $text = $s->status === Suggestion::EDITED ? $s->finalText : $s->text;
             $h .= '<td>';
             if ($can && $s->isPending()) {
-                $h .= '<textarea class="alt-text-fill-edit" rows="2" cols="40" maxlength="250" data-max="' . esc_attr((string) $max) . '" name="text[' . esc_attr((string) $s->id) . ']">' . esc_textarea($text) . '</textarea>';
+                $h .= '<textarea class="alt-text-fill-edit" rows="2" cols="40" maxlength="250" data-max="' . esc_attr((string) $max) . '" name="text[' . esc_attr((string) $s->id) . ']" aria-label="' . esc_attr(sprintf(__('Alt text for suggestion %d', 'alt-text-fill'), $s->id)) . '">' . esc_textarea($text) . '</textarea>';
                 $h .= '<br /><span class="alt-text-fill-count">' . esc_html((string) mb_strlen($text)) . '</span> / ' . esc_html((string) $max);
             } else {
                 $h .= esc_html($text);
@@ -138,11 +138,11 @@ final class ReviewScreen
             $h .= $b('approve_edit', __('Approve with edit', 'alt-text-fill'));
         }
         $h .= $b('reject', __('Reject', 'alt-text-fill'));
-        $h .= '<select name="reason[' . $id . ']">';
+        $h .= '<select name="reason[' . $id . ']" aria-label="' . esc_attr__('Reject reason', 'alt-text-fill') . '">';
         foreach (array_diff(Review::REJECT_REASONS, ['try again']) as $reason) {
             $h .= '<option value="' . esc_attr($reason) . '">' . esc_html($reason) . '</option>';
         }
-        $h .= '</select> <input type="text" name="note[' . $id . ']" placeholder="' . esc_attr__('note', 'alt-text-fill') . '" size="10" /> ';
+        $h .= '</select> <input type="text" name="note[' . $id . ']" placeholder="' . esc_attr__('note', 'alt-text-fill') . '" aria-label="' . esc_attr__('Reject note', 'alt-text-fill') . '" size="10" /> ';
         $h .= $b('try_again', __('Try again', 'alt-text-fill'));
         $h .= $b('decorative', __('Mark decorative', 'alt-text-fill'));
         $h .= $b('skip', __('Skip for now', 'alt-text-fill'));
@@ -156,20 +156,20 @@ final class ReviewScreen
     private function filters(string $status, array $q): string
     {
         $h = '<form method="get"><input type="hidden" name="page" value="alt-text-fill-review" />';
-        $h .= '<select name="status">';
+        $h .= '<select name="status" aria-label="' . esc_attr__('Status', 'alt-text-fill') . '">';
         foreach (Suggestion::STATUSES as $s) {
             $h .= '<option value="' . esc_attr($s) . '"' . selected($s, $status, false) . '>' . esc_html($s) . '</option>';
         }
-        $h .= '</select> <select name="flag"><option value="">' . esc_html__('any flag', 'alt-text-fill') . '</option>';
+        $h .= '</select> <select name="flag" aria-label="' . esc_attr__('Flag', 'alt-text-fill') . '"><option value="">' . esc_html__('any flag', 'alt-text-fill') . '</option>';
         foreach ([Validator::FLAG_NAMES_PERSON, Validator::FLAG_CONTAINS_TEXT, Validator::FLAG_MISMATCH, Validator::FLAG_LOW_CONFIDENCE, Validator::FLAG_SHARED, Validator::FLAG_TRIMMED, Validator::FLAG_WEAK_ALT, Validator::FLAG_INSTRUCTIONS, Validator::FLAG_DECORATIVE] as $flag) {
             $h .= '<option value="' . esc_attr($flag) . '"' . selected($flag, (string) ($q['flag'] ?? ''), false) . '>' . esc_html($flag) . '</option>';
         }
         $h .= '</select> ';
-        $h .= '<input type="number" step="0.05" min="0" max="1" name="min_confidence" placeholder="' . esc_attr__('min confidence', 'alt-text-fill') . '" value="' . esc_attr(isset($q['min_confidence']) ? (string) $q['min_confidence'] : '') . '" /> ';
-        $h .= '<input type="number" min="1" name="post" placeholder="' . esc_attr__('post ID', 'alt-text-fill') . '" value="' . esc_attr(!empty($q['post']) ? (string) $q['post'] : '') . '" /> ';
-        $h .= '<input type="text" name="run" placeholder="' . esc_attr__('run ID', 'alt-text-fill') . '" value="' . esc_attr((string) ($q['run'] ?? '')) . '" /> ';
-        $h .= '<select name="orderby"><option value="created">' . esc_html__('newest', 'alt-text-fill') . '</option><option value="confidence"' . selected('confidence', (string) ($q['orderby'] ?? ''), false) . '>' . esc_html__('confidence', 'alt-text-fill') . '</option></select> ';
-        $h .= '<select name="order"><option value="DESC">DESC</option><option value="ASC"' . selected('ASC', strtoupper((string) ($q['order'] ?? '')), false) . '>ASC</option></select> ';
+        $h .= '<input type="number" step="0.05" min="0" max="1" name="min_confidence" aria-label="' . esc_attr__('Minimum confidence', 'alt-text-fill') . '" placeholder="' . esc_attr__('min confidence', 'alt-text-fill') . '" value="' . esc_attr(isset($q['min_confidence']) ? (string) $q['min_confidence'] : '') . '" /> ';
+        $h .= '<input type="number" min="1" name="post" aria-label="' . esc_attr__('Post ID', 'alt-text-fill') . '" placeholder="' . esc_attr__('post ID', 'alt-text-fill') . '" value="' . esc_attr(!empty($q['post']) ? (string) $q['post'] : '') . '" /> ';
+        $h .= '<input type="text" name="run" aria-label="' . esc_attr__('Run ID', 'alt-text-fill') . '" placeholder="' . esc_attr__('run ID', 'alt-text-fill') . '" value="' . esc_attr((string) ($q['run'] ?? '')) . '" /> ';
+        $h .= '<select name="orderby" aria-label="' . esc_attr__('Order by', 'alt-text-fill') . '"><option value="created">' . esc_html__('newest', 'alt-text-fill') . '</option><option value="confidence"' . selected('confidence', (string) ($q['orderby'] ?? ''), false) . '>' . esc_html__('confidence', 'alt-text-fill') . '</option></select> ';
+        $h .= '<select name="order" aria-label="' . esc_attr__('Order', 'alt-text-fill') . '"><option value="DESC">DESC</option><option value="ASC"' . selected('ASC', strtoupper((string) ($q['order'] ?? '')), false) . '>ASC</option></select> ';
 
         return $h . '<button class="button">' . esc_html__('Filter', 'alt-text-fill') . '</button></form>';
     }

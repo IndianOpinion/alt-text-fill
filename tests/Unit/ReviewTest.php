@@ -317,4 +317,56 @@ final class ReviewTest extends TestCase
         $msgs = Screens::handleUndo(['run' => 'r1', '_wpnonce' => wp_create_nonce(Screens::NONCE_UNDO)], false);
         self::assertStringContainsString('settings capability', implode(' ', $msgs));
     }
+
+    /**
+     * Names of the visible form controls in $html that have no accessible
+     * name: no label[for] matching their id, no wrapping label, no aria-label.
+     *
+     * @return list<string>
+     */
+    private static function unlabelled(string $html): array
+    {
+        $doc = new \DOMDocument();
+        libxml_use_internal_errors(true);
+        $doc->loadHTML('<?xml encoding="utf-8"?><html><body>' . $html . '</body></html>');
+        libxml_clear_errors();
+        $xp = new \DOMXPath($doc);
+        $for = [];
+        foreach ($xp->query('//label[@for]') ?: [] as $label) {
+            if ($label instanceof \DOMElement && trim($label->textContent) !== '') {
+                $for[$label->getAttribute('for')] = true;
+            }
+        }
+        $out = [];
+        foreach ($xp->query('//input[not(@type="hidden")]|//select|//textarea') ?: [] as $el) {
+            if (!$el instanceof \DOMElement) {
+                continue;
+            }
+            $named = ($el->getAttribute('id') !== '' && isset($for[$el->getAttribute('id')]))
+                || trim($el->getAttribute('aria-label')) !== ''
+                || ($xp->query('ancestor::label', $el) ?: new \ArrayIterator())->count() > 0;
+            if (!$named) {
+                $out[] = $el->getAttribute('name');
+            }
+        }
+
+        return $out;
+    }
+
+    public function testEveryControlOnTheAdminScreensHasAnAccessibleName(): void
+    {
+        $this->settings(['adapter' => 'openai-compatible', 'adapter_settings' => ['openai-compatible' => ['base_url' => 'https://api.example.com/v1', 'model' => 'm', 'api_key' => 'k-1234']]]);
+        $this->suggestion(10);
+        $this->c->repository->insertEntry(['attachment_id' => 10, 'previous_exists' => false, 'previous_value' => null, 'new_exists' => true, 'new_value' => 'x', 'marker_before' => false, 'marker_after' => true, 'action' => 'approve', 'user_id' => 1, 'created' => $this->clock->now, 'run_id' => 'r1', 'suggestion_id' => 1]);
+        $screen = new \IndianOpinion\AltTextFill\Admin\SettingsScreen($this->c);
+
+        $settings = $screen->render('settings');
+        self::assertSame([], self::unlabelled($settings));
+        self::assertGreaterThan(40, substr_count($settings, '<label for="alt-text-fill-'));
+        self::assertStringContainsString('<label for="alt-text-fill-currency">Currency label</label>', $settings);
+        self::assertStringContainsString('id="alt-text-fill-currency" name="settings[currency]"', $settings);
+        self::assertStringContainsString('id="alt-text-fill-adapter-openai-compatible-api-key"', $settings);
+        self::assertSame([], self::unlabelled($screen->render('history')));
+        self::assertSame([], self::unlabelled((new ReviewScreen($this->c))->render()));
+    }
 }

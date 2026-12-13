@@ -65,32 +65,35 @@ final class SettingsScreen
         $h .= '<input type="hidden" name="action" value="alt_text_fill_settings" /><input type="hidden" name="op" value="save" />' . Screens::nonceField(Screens::NONCE_SETTINGS);
         $h .= '<table class="form-table">';
         $h .= $this->checkbox('dry_run_only', 'Dry-run-only mode (real runs refused)');
-        $h .= '<tr><th>' . esc_html__('Adapter', 'alt-text-fill') . '</th><td><select name="settings[adapter]"><option value="">' . esc_html__('none', 'alt-text-fill') . '</option>';
+        $select = '<select id="' . esc_attr(self::fieldId('adapter')) . '" name="settings[adapter]"><option value="">' . esc_html__('none', 'alt-text-fill') . '</option>';
         foreach ($this->c->adapters->all() as $adapter) {
-            $h .= '<option value="' . esc_attr($adapter->id()) . '"' . selected($adapter->id(), $s->string('adapter'), false) . '>' . esc_html($adapter->label()) . '</option>';
+            $select .= '<option value="' . esc_attr($adapter->id()) . '"' . selected($adapter->id(), $s->string('adapter'), false) . '>' . esc_html($adapter->label()) . '</option>';
         }
-        $h .= '</select></td></tr>';
+        $h .= self::row(self::fieldId('adapter'), __('Adapter', 'alt-text-fill'), $select . '</select>');
         $active = $this->c->adapters->active();
         if ($active !== null) {
             $values = $s->adapterSettings($active->id());
             foreach ($active->settingsFields() as $field) {
                 $name = 'settings[adapter_settings][' . $active->id() . '][' . $field['key'] . ']';
                 $value = (string) ($values[$field['key']] ?? (is_bool($field['default']) ? '' : $field['default']));
-                $h .= '<tr><th>' . esc_html($field['label']) . '</th><td>';
+                $id = self::fieldId('adapter-' . $active->id() . '-' . $field['key']);
+                $attrs = 'id="' . esc_attr($id) . '" name="' . esc_attr($name) . '"';
+                if ($field['secret'] && $field['key'] === 'api_key' && Settings::apiKeyOverride() !== null) {
+                    // No control to label: the key comes from a constant.
+                    $h .= '<tr><th scope="row">' . esc_html($field['label']) . '</th><td>' . esc_html(sprintf('Set by constant or environment (%s).', Redactor::mask($value))) . '</td></tr>';
+                    continue;
+                }
                 if ($field['secret']) {
-                    $fromConstant = $field['key'] === 'api_key' && Settings::apiKeyOverride() !== null;
-                    $h .= $fromConstant
-                        ? esc_html(sprintf('Set by constant or environment (%s).', Redactor::mask($value)))
-                        : '<input type="password" autocomplete="off" name="' . esc_attr($name) . '" value="" placeholder="' . esc_attr($value !== '' ? Redactor::mask($value) : '') . '" /> <small>' . esc_html__('Leave empty to keep the stored key.', 'alt-text-fill') . '</small>';
+                    $control = '<input type="password" autocomplete="off" ' . $attrs . ' value="" placeholder="' . esc_attr($value !== '' ? Redactor::mask($value) : '') . '" aria-describedby="' . esc_attr($id . '-note') . '" /> <small id="' . esc_attr($id . '-note') . '">' . esc_html__('Leave empty to keep the stored key.', 'alt-text-fill') . '</small>';
                 } elseif ($field['type'] === 'checkbox') {
                     $on = $values[$field['key']] ?? $field['default'];
-                    $h .= '<input type="checkbox" name="' . esc_attr($name) . '" value="1"' . checked((bool) $on, true, false) . ' />';
+                    $control = '<input type="checkbox" ' . $attrs . ' value="1"' . checked((bool) $on, true, false) . ' />';
                 } elseif ($field['type'] === 'textarea') {
-                    $h .= '<textarea name="' . esc_attr($name) . '" rows="3" cols="50">' . esc_textarea($value) . '</textarea>';
+                    $control = '<textarea ' . $attrs . ' rows="3" cols="50">' . esc_textarea($value) . '</textarea>';
                 } else {
-                    $h .= '<input type="text" class="regular-text" name="' . esc_attr($name) . '" value="' . esc_attr($value) . '" />';
+                    $control = '<input type="text" class="regular-text" ' . $attrs . ' value="' . esc_attr($value) . '" />';
                 }
-                $h .= '</td></tr>';
+                $h .= self::row($id, $field['label'], $control);
             }
         }
         foreach (
@@ -114,11 +117,11 @@ final class SettingsScreen
         ) {
             $value = $s->get($key);
             $value = is_array($value) ? implode(', ', array_map('strval', $value)) : (string) $value;
-            $h .= '<tr><th>' . esc_html($label) . '</th><td><input type="text" name="settings[' . esc_attr($key) . ']" value="' . esc_attr($value) . '" /></td></tr>';
+            $h .= self::row(self::fieldId($key), $label, '<input type="text" id="' . esc_attr(self::fieldId($key)) . '" name="settings[' . esc_attr($key) . ']" value="' . esc_attr($value) . '" />');
         }
-        $h .= '<tr><th>' . esc_html__('Send image as', 'alt-text-fill') . '</th><td><select name="settings[send_as]">'
+        $h .= self::row(self::fieldId('send_as'), __('Send image as', 'alt-text-fill'), '<select id="' . esc_attr(self::fieldId('send_as')) . '" name="settings[send_as]">'
             . '<option value="base64"' . selected('base64', $s->string('send_as'), false) . '>base64</option>'
-            . '<option value="url"' . selected('url', $s->string('send_as'), false) . '>' . esc_html__('public URL (only adapters that accept it)', 'alt-text-fill') . '</option></select></td></tr>';
+            . '<option value="url"' . selected('url', $s->string('send_as'), false) . '>' . esc_html__('public URL (only adapters that accept it)', 'alt-text-fill') . '</option></select>');
         foreach (
             [
             'schedule' => 'Run on a schedule (WP-Cron)', 'include_nonpublic' => 'Include images used only by non-public posts',
@@ -136,7 +139,24 @@ final class SettingsScreen
 
     private function checkbox(string $key, string $label): string
     {
-        return '<tr><th>' . esc_html($label) . '</th><td><input type="checkbox" name="settings[' . esc_attr($key) . ']" value="1"' . checked($this->c->settings->bool($key), true, false) . ' /></td></tr>';
+        $id = self::fieldId($key);
+
+        return self::row($id, $label, '<input type="checkbox" id="' . esc_attr($id) . '" name="settings[' . esc_attr($key) . ']" value="1"' . checked($this->c->settings->bool($key), true, false) . ' />');
+    }
+
+    /** The id a settings control carries, so its label can point at it. */
+    private static function fieldId(string $key): string
+    {
+        return 'alt-text-fill-' . (string) preg_replace('/[^a-z0-9-]+/', '-', strtolower($key));
+    }
+
+    /**
+     * One form-table row whose label is tied to the control by for/id, so
+     * screen readers announce the field by name.
+     */
+    private static function row(string $id, string $label, string $control): string
+    {
+        return '<tr><th scope="row"><label for="' . esc_attr($id) . '">' . esc_html($label) . '</label></th><td>' . $control . '</td></tr>';
     }
 
     private function status(): string
@@ -176,8 +196,8 @@ final class SettingsScreen
         $days = (int) apply_filters('alt_text_fill_retention_days', 365, 'entries');
         $h = '<p>' . esc_html($days > 0 ? sprintf('Entries are kept for %d days. Undo is possible while an entry exists.', $days) : 'Entries are kept forever.') . '</p>';
         $h .= '<form method="post" action="' . esc_url(admin_url('admin-post.php')) . '"><input type="hidden" name="action" value="alt_text_fill_undo" />'
-            . Screens::nonceField(Screens::NONCE_UNDO) . esc_html__('Undo every plugin write since', 'alt-text-fill')
-            . ' <input type="datetime-local" name="since" required /> <button class="button" onclick="return confirm(\'Undo every write since this time?\')">' . esc_html__('Undo', 'alt-text-fill') . '</button></form>';
+            . Screens::nonceField(Screens::NONCE_UNDO) . '<label for="alt-text-fill-undo-since">' . esc_html__('Undo every plugin write since', 'alt-text-fill') . '</label>'
+            . ' <input type="datetime-local" id="alt-text-fill-undo-since" name="since" required /> <button class="button" onclick="return confirm(\'Undo every write since this time?\')">' . esc_html__('Undo', 'alt-text-fill') . '</button></form>';
         $h .= '<table class="widefat striped"><thead><tr><th>Entry</th><th>Attachment</th><th>Action</th><th>Before</th><th>After</th><th>User</th><th>Time</th><th>Run</th><th></th></tr></thead><tbody>';
         foreach ($this->c->repository->findEntries([], 100) as $e) {
             $h .= '<tr><td>' . esc_html((string) $e->id) . '</td><td>' . esc_html((string) $e->attachmentId) . '</td><td>' . esc_html($e->action) . '</td><td>'
