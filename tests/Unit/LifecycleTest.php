@@ -231,6 +231,49 @@ final class LifecycleTest extends TestCase
         self::assertSame($prev, \WP::$blog);
     }
 
+    public function testDeletingASiteDropsItsTablesThroughCoreFilter(): void
+    {
+        global $wpdb;
+        $wpdb = new \wpdb();
+        \WP::$multisite = true;
+        Plugin::boot(dirname(__DIR__, 2) . '/alt-text-fill.php');
+
+        // What wp_uninitialize_site() does: ask the filter, then drop each.
+        $core = ['wp_3_posts', 'wp_3_options'];
+        $tables = apply_filters('wpmu_drop_tables', $core, 3);
+
+        self::assertSame(['wp_3_posts', 'wp_3_options', 'wp_3_alt_text_fill_suggestions', 'wp_3_alt_text_fill_entries', 'wp_3_alt_text_fill_runs'], $tables);
+        self::assertSame($core, apply_filters('wpmu_drop_tables', $core, 0));
+        $again = apply_filters('wpmu_drop_tables', $tables, 3);
+        self::assertSame($tables, $again);
+    }
+
+    public function testNetworkUninstallAlsoDropsTablesOfSitesDeletedEarlier(): void
+    {
+        global $wpdb;
+        $wpdb = new \wpdb();
+        \WP::$multisite = true;
+        \WP::$sites = [1, 2];
+        foreach (['wp_', 'wp_2_', 'wp_3_', 'wp_12_'] as $prefix) {
+            foreach (['suggestions', 'entries', 'runs'] as $t) {
+                $wpdb->columns[$prefix . 'alt_text_fill_' . $t] = ['id'];
+            }
+        }
+        $wpdb->columns['wp_3_posts'] = ['ID'];
+        $wpdb->columns['wp_3_alt_text_fill_entries_backup'] = ['id'];
+        $wpdb->columns['wpx_4_alt_text_fill_runs'] = ['id'];
+
+        Uninstaller::uninstall();
+
+        foreach (['wp_3_', 'wp_12_'] as $prefix) {
+            foreach (['suggestions', 'entries', 'runs'] as $t) {
+                self::assertContains('DROP TABLE IF EXISTS `' . $prefix . 'alt_text_fill_' . $t . '`', $wpdb->queries);
+            }
+        }
+        self::assertNotContains('DROP TABLE IF EXISTS `wp_2_alt_text_fill_runs`', $wpdb->queries);
+        self::assertSame(['wp_3_posts', 'wp_3_alt_text_fill_entries_backup', 'wpx_4_alt_text_fill_runs'], array_values(array_filter(array_keys($wpdb->columns), static fn (string $t): bool => !str_starts_with($t, 'wp_alt') && !str_starts_with($t, 'wp_2_'))));
+    }
+
     public function testT77TableUpgradeVerifiesColumnsAndWarnsWhenOneIsMissing(): void
     {
         global $wpdb;

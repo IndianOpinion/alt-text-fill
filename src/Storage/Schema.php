@@ -178,6 +178,54 @@ class Schema
         return is_array($missing) ? $missing : [];
     }
 
+    /**
+     * wpmu_drop_tables filter: when a site is deleted, core drops the tables
+     * in this list, so the plugin's three tables for that site go with it.
+     *
+     * @param mixed $tables
+     * @return mixed
+     */
+    public static function siteTables($tables, int $siteId = 0)
+    {
+        global $wpdb;
+        if (!is_array($tables) || $siteId <= 0 || !$wpdb instanceof \wpdb) {
+            return $tables;
+        }
+        $prefix = $wpdb->get_blog_prefix($siteId);
+        foreach (array_keys(self::expectedColumns()) as $suffix) {
+            $name = $prefix . 'alt_text_fill_' . $suffix;
+            if (!in_array($name, $tables, true)) {
+                $tables[] = $name;
+            }
+        }
+
+        return $tables;
+    }
+
+    /**
+     * Tables of sites that no longer exist, for example a site deleted while
+     * the plugin was not loaded in network admin. Matches only the exact
+     * per-site names: base prefix, a site number, then one of our suffixes.
+     *
+     * @param list<int> $siteIds Sites that still exist.
+     * @return list<string>
+     */
+    public static function orphanTables(\wpdb $wpdb, array $siteIds): array
+    {
+        $base = $wpdb->base_prefix;
+        $found = $wpdb->get_col((string) $wpdb->prepare('SHOW TABLES LIKE %s', $wpdb->esc_like($base) . '%' . $wpdb->esc_like('_alt_text_fill_') . '%'), 0);
+        $pattern = '/^' . preg_quote($base, '/') . '(\d+)_alt_text_fill_(' . implode('|', array_keys(self::expectedColumns())) . ')$/';
+        $out = [];
+        foreach (is_array($found) ? $found : [] as $table) {
+            $table = (string) $table;
+            if (preg_match($pattern, $table, $m) === 1 && (int) $m[1] > 1 && !in_array((int) $m[1], $siteIds, true)) {
+                $out[] = $table;
+            }
+        }
+
+        return $out;
+    }
+
     public static function drop(\wpdb $wpdb): void
     {
         foreach (array_keys(self::expectedColumns()) as $suffix) {

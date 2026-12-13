@@ -26,19 +26,36 @@ final class Uninstaller
     {
         if (is_multisite()) {
             $offset = 0;
+            $seen = [];
             do {
                 $sites = get_sites(['fields' => 'ids', 'number' => self::SITE_BATCH, 'offset' => $offset]);
                 foreach ($sites as $siteId) {
+                    $seen[] = (int) $siteId;
                     switch_to_blog((int) $siteId);
                     self::site();
                     restore_current_blog();
                 }
                 $offset += self::SITE_BATCH;
             } while (count($sites) === self::SITE_BATCH);
+            self::orphans($seen);
 
             return;
         }
         self::site();
+    }
+
+    /**
+     * Drops the tables of sites deleted before this release, or while the
+     * plugin was not loaded when the site was deleted.
+     *
+     * @param list<int> $siteIds
+     */
+    private static function orphans(array $siteIds): void
+    {
+        global $wpdb;
+        foreach (Schema::orphanTables($wpdb, $siteIds) as $table) {
+            $wpdb->query((string) $wpdb->prepare('DROP TABLE IF EXISTS %i', $table));
+        }
     }
 
     public static function site(): void

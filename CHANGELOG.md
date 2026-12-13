@@ -8,6 +8,11 @@ project follows [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 
+- Multisite: deleting a site now drops the plugin's three tables for that
+  site. The plugin adds them to core's `wpmu_drop_tables` list, so they go
+  with the site's own tables. A network uninstall also drops tables left
+  behind by sites deleted earlier, or deleted while the plugin was not
+  loaded (#21).
 - Saving settings, the review actions and undo no longer end in a fatal
   TypeError. The `admin_post_*` handlers are now added with no accepted
   arguments, because core fires those hooks with none and pads the empty
