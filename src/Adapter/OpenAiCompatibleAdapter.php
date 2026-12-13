@@ -51,6 +51,7 @@ class OpenAiCompatibleAdapter implements VisionAdapter
             ['key' => 'api_key', 'label' => 'API key', 'type' => 'password', 'secret' => true, 'default' => ''],
             ['key' => 'extra_headers', 'label' => 'Extra headers, one "Name: value" per line', 'type' => 'textarea', 'secret' => false, 'default' => ''],
             ['key' => 'json_mode', 'label' => 'Ask for a JSON object response', 'type' => 'checkbox', 'secret' => false, 'default' => true],
+            ['key' => 'allow_local', 'label' => 'Allow a private or local address (self-hosted model server)', 'type' => 'checkbox', 'secret' => false, 'default' => false],
         ];
     }
 
@@ -58,8 +59,13 @@ class OpenAiCompatibleAdapter implements VisionAdapter
     {
         $errors = [];
         $base = (string) ($settings['base_url'] ?? '');
+        $allowLocal = self::flag($settings['allow_local'] ?? false);
         if ($base === '' || !preg_match('#^https?://[^\s/$.?\#].[^\s]*$#i', $base)) {
             $errors[] = 'Set a base URL that starts with https:// (or http:// for a local server).';
+        } elseif (!$allowLocal && stripos($base, 'https://') !== 0) {
+            $errors[] = 'Use https:// for the base URL. http:// is allowed only with "Allow a private or local address" on.';
+        } elseif (!$allowLocal && ($blocked = self::privateAddress((string) wp_parse_url($base, PHP_URL_HOST))) !== null) {
+            $errors[] = sprintf('The base URL points at a private, loopback or reserved address (%s). Turn on "Allow a private or local address" only for a model server you run yourself.', $blocked);
         }
         if (trim((string) ($settings['model'] ?? '')) === '') {
             $errors[] = 'Set a model ID.';
@@ -74,6 +80,87 @@ class OpenAiCompatibleAdapter implements VisionAdapter
         }
 
         return $errors;
+    }
+
+    private static function flag(mixed $value): bool
+    {
+        return $value === true || $value === 1 || $value === '1';
+    }
+
+    /**
+     * The first private, loopback, link-local or reserved address the host
+     * is or resolves to, or null when every address is public. A host that
+     * does not resolve gives null: the request itself will then fail.
+     */
+    public static function privateAddress(string $host): ?string
+    {
+        $host = strtolower(trim($host, '[] '));
+        if ($host === '') {
+            return null;
+        }
+        foreach (self::addresses($host) as $ip) {
+            if (!self::isPublicIp($ip)) {
+                return $ip;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private static function addresses(string $host): array
+    {
+        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
+            return [$host];
+        }
+        $filtered = apply_filters('alt_text_fill_host_addresses', null, $host);
+        if (is_array($filtered)) {
+            return array_values(array_map('strval', array_filter($filtered, 'is_scalar')));
+        }
+        $ips = gethostbynamel($host) ?: [];
+        if (function_exists('dns_get_record')) {
+            // dns_get_record() warns on a lookup failure; that is not an error here.
+            set_error_handler(static fn (): bool => true);
+            try {
+                $records = dns_get_record($host, DNS_AAAA);
+            } finally {
+                restore_error_handler();
+            }
+            foreach (is_array($records) ? $records : [] as $record) {
+                if (isset($record['ipv6']) && is_string($record['ipv6'])) {
+                    $ips[] = $record['ipv6'];
+                }
+            }
+        }
+
+        return $ips;
+    }
+
+    public static function isPublicIp(string $ip): bool
+    {
+        if (stripos($ip, '::ffff:') === 0 && filter_var(substr($ip, 7), FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            $ip = substr($ip, 7);
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
+            return false;
+        }
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false) {
+            // Listed here as well as in the filter flags, whose ranges have
+            // changed between PHP versions. 100.64.0.0/10 is carrier NAT and
+            // hosts some cloud metadata services.
+            $long = (int) ip2long($ip);
+            foreach (['0.0.0.0/8', '10.0.0.0/8', '100.64.0.0/10', '127.0.0.0/8', '169.254.0.0/16', '172.16.0.0/12', '192.168.0.0/16', '224.0.0.0/3'] as $cidr) {
+                [$net, $bits] = explode('/', $cidr);
+                $mask = -1 << (32 - (int) $bits);
+                if (($long & $mask) === ((int) ip2long($net) & $mask)) {
+                    return false;
+                }
+            }
+        }
+
+        return true;
     }
 
     /**

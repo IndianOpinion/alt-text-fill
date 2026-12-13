@@ -246,6 +246,11 @@ final class Screens
                     $c->settings->reload();
                     Plugin::syncSchedule();
                     $messages[] = 'Settings saved.';
+                    $adapter = $c->adapters->active();
+                    $errors = $adapter !== null ? $adapter->validateSettings($c->settings->adapterSettings($adapter->id())) : [];
+                    if ($errors !== []) {
+                        $messages[] = 'The adapter will not run until this is fixed: ' . implode(' ', $errors);
+                    }
             }
         } catch (AltTextFillException $e) {
             $messages[] = 'Not done: ' . $e->getMessage();

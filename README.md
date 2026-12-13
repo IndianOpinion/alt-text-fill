@@ -58,7 +58,7 @@ wp eval '\IndianOpinion\AltTextFill\Plugin::activate();'
 ## Quick start
 
 1. Activate. A new install starts in **dry-run-only** mode: real runs are refused until you turn it off.
-2. Settings, **Alt text fill**: choose the **OpenAI-compatible chat completions endpoint** adapter, set the base URL (everything before `/chat/completions`), the model and the API key. Or keep the key out of the database:
+2. Settings, **Alt text fill**: choose the **OpenAI-compatible chat completions endpoint** adapter, set the base URL (everything before `/chat/completions`, `https://`), the model and the API key. A base URL on a private, loopback, link-local or reserved address (for example `127.0.0.1`, `10.x`, `169.254.169.254`, or a name that resolves to one) is refused unless you tick **Allow a private or local address**, which is meant for a model server you run yourself; `http://` also needs that box. Or keep the key out of the database:
 
    ```php
    // wp-config.php
@@ -136,7 +136,7 @@ More detail: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) and [`docs/PRD.md`](
 
 ## Hooks
 
-Filters: `alt_text_fill_adapters`, `alt_text_fill_mime_types`, `alt_text_fill_is_candidate` (can only exclude), `alt_text_fill_weak_alt_patterns`, `alt_text_fill_context_posts`, `alt_text_fill_context`, `alt_text_fill_post_language`, `alt_text_fill_prompt`, `alt_text_fill_openers`, `alt_text_fill_refusal_patterns`, `alt_text_fill_validate` (can only reject or flag), `alt_text_fill_review_capability` (`upload_files`), `alt_text_fill_admin_capability` (`manage_options`), `alt_text_fill_shared_threshold`, `alt_text_fill_cron_interval`, `alt_text_fill_retention_days`, `alt_text_fill_scaler`, `alt_text_fill_http_caller`, `alt_text_fill_max_pixels` (25 million; larger declared canvases are never decoded).
+Filters: `alt_text_fill_adapters`, `alt_text_fill_mime_types`, `alt_text_fill_is_candidate` (can only exclude), `alt_text_fill_weak_alt_patterns`, `alt_text_fill_context_posts`, `alt_text_fill_context`, `alt_text_fill_post_language`, `alt_text_fill_prompt`, `alt_text_fill_openers`, `alt_text_fill_refusal_patterns`, `alt_text_fill_validate` (can only reject or flag), `alt_text_fill_review_capability` (`upload_files`), `alt_text_fill_admin_capability` (`manage_options`), `alt_text_fill_shared_threshold`, `alt_text_fill_cron_interval`, `alt_text_fill_retention_days`, `alt_text_fill_scaler`, `alt_text_fill_http_caller`, `alt_text_fill_max_pixels` (25 million; larger declared canvases are never decoded), `alt_text_fill_host_addresses` (the addresses a provider host resolves to, for the private-address check; return null to use DNS).
 
 Actions: `alt_text_fill_run_started`, `alt_text_fill_run_finished`, `alt_text_fill_suggestion_created`, `alt_text_fill_answer_rejected`, `alt_text_fill_written`, `alt_text_fill_undone`, `alt_text_fill_paused`, `alt_text_fill_log`.
 

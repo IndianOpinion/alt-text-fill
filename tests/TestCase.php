@@ -45,6 +45,9 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
 
             return $adapters;
         });
+        // No DNS in tests: every host name resolves to a documentation
+        // address that counts as public, unless a test says otherwise.
+        add_filter('alt_text_fill_host_addresses', static fn ($found): mixed => $found ?? ['93.184.215.14'], 20);
         $this->settings(['adapter' => 'fake', 'dry_run_only' => false]);
     }
 

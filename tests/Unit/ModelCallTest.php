@@ -276,4 +276,61 @@ final class ModelCallTest extends TestCase
         self::assertSame(Runner::STOP_DONE, $report->stopReason);
         self::assertFalse($this->c->state->breakerOpen());
     }
+
+    /**
+     * @return list<string> URLs the HTTP layer was asked for.
+     */
+    private function describeAt(string $base, array $extra = []): array
+    {
+        $urls = [];
+        \WP::$http = static function (string $method, string $url) use (&$urls): array {
+            $urls[] = $url;
+
+            return ['response' => ['code' => 200], 'headers' => [], 'body' => '{"choices":[{"message":{"content":"{}"}}]}'];
+        };
+        try {
+            (new OpenAiCompatibleAdapter())->describe($this->input(), new Context('', 'en_GB', 100, false, false), new Prompt('s', 'u'), array_merge($this->adapterSettings(), ['base_url' => $base], $extra));
+        } catch (AdapterException $e) {
+            self::assertStringContainsString('Adapter settings are incomplete', $e->getMessage());
+        }
+
+        return $urls;
+    }
+
+    public function testProviderAddressOnAPrivateNetworkIsRefusedByDefault(): void
+    {
+        add_filter('alt_text_fill_host_addresses', static fn ($found, string $host): mixed => $host === 'llm.internal.example' ? ['10.0.4.2'] : ($host === 'v6.internal.example' ? ['fd00::5'] : $found), 10, 2);
+        $adapter = new OpenAiCompatibleAdapter();
+        foreach (['https://127.0.0.1:8956/x', 'https://169.254.169.254/latest', 'https://10.1.2.3/v1', 'https://192.168.1.5/v1', 'https://172.20.0.1/v1', 'https://100.100.100.200/v1', 'https://[::1]/v1', 'https://[fe80::1]/v1', 'https://0.0.0.0/v1', 'https://llm.internal.example/v1', 'https://v6.internal.example/v1'] as $base) {
+            $errors = $adapter->validateSettings(array_merge($this->adapterSettings(), ['base_url' => $base]));
+            self::assertCount(1, $errors, $base);
+            self::assertStringContainsString('private, loopback or reserved address', $errors[0], $base);
+            self::assertSame([], $this->describeAt($base), $base);
+        }
+        $errors = $adapter->validateSettings(array_merge($this->adapterSettings(), ['base_url' => 'http://api.example.com/v1']));
+        self::assertStringContainsString('Use https://', $errors[0]);
+    }
+
+    public function testAllowLocalLetsASelfHostedServerThroughAndPublicHostsAreUnchanged(): void
+    {
+        $adapter = new OpenAiCompatibleAdapter();
+        self::assertSame([], $adapter->validateSettings($this->adapterSettings()));
+        self::assertSame(['https://api.example.com/v1/chat/completions'], $this->describeAt('https://api.example.com/v1/'));
+        self::assertSame([], $adapter->validateSettings(array_merge($this->adapterSettings(), ['base_url' => 'http://127.0.0.1:8080/v1', 'allow_local' => true])));
+        self::assertSame(['http://127.0.0.1:8080/v1/chat/completions'], $this->describeAt('http://127.0.0.1:8080/v1', ['allow_local' => '1']));
+        self::assertTrue(OpenAiCompatibleAdapter::isPublicIp('8.8.8.8'));
+        self::assertFalse(OpenAiCompatibleAdapter::isPublicIp('::ffff:127.0.0.1'));
+    }
+
+    public function testSavingAPrivateProviderAddressSaysTheAdapterWillNotRun(): void
+    {
+        $msgs = \IndianOpinion\AltTextFill\Admin\Screens::handleSettings([
+            '_wpnonce' => wp_create_nonce(\IndianOpinion\AltTextFill\Admin\Screens::NONCE_SETTINGS),
+            'settings' => ['adapter' => 'openai-compatible', 'adapter_settings' => ['openai-compatible' => ['base_url' => 'https://127.0.0.1:8956/x', 'model' => 'm', 'api_key' => 'k-0001']]],
+        ], false);
+
+        self::assertSame('Settings saved.', $msgs[0]);
+        self::assertStringContainsString('will not run until this is fixed', $msgs[1]);
+        self::assertStringContainsString('127.0.0.1', $msgs[1]);
+    }
 }
